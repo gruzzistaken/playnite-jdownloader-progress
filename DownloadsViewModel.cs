@@ -1,6 +1,6 @@
 using Playnite.SDK;
-using Playnite.SDK.Data;
 using System;
+using System.Collections.Generic; // Playnite's ObservableObject lives in this namespace
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
