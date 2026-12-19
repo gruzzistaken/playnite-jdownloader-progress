@@ -22,7 +22,7 @@ namespace JDProgress
         public string status { get; set; }
     }
 
-    internal class Envelope<T>
+    public class Envelope<T>
     {
         public T data { get; set; }
     }
@@ -84,15 +84,14 @@ namespace JDProgress
                 paramsAsStrings = !paramsAsStrings;
             }
 
-            if (text.Contains("\"data\""))
+            // The API may answer {"data": ...} or a bare value. Wrap bare values so everything parses
+            // through Envelope<T> (FromJson<T> only accepts reference types, and we need long/bool too).
+            var trimmed = text.TrimStart();
+            if (!(trimmed.StartsWith("{") && trimmed.Contains("\"data\"")))
             {
-                try
-                {
-                    return Serialization.FromJson<Envelope<T>>(text).data;
-                }
-                catch { /* not wrapped after all, parse directly below */ }
+                text = "{\"data\":" + text + "}";
             }
-            return Serialization.FromJson<T>(text);
+            return Serialization.FromJson<Envelope<T>>(text).data;
         }
 
         private static bool HasObjectArg(object[] args)
