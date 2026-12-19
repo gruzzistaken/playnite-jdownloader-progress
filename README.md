@@ -8,6 +8,15 @@ It talks to JDownloader's local API, so there's no my.jdownloader.org account or
 
 > Status: untested against a live Playnite/JDownloader setup. Issues and PRs welcome.
 
+## Features
+- **Overview:** every package with a progress bar, speed, ETA and file count, plus global Start / Pause / Stop.
+- **Add links:** paste links into the box and press **Add** (or **Paste** to pull from the clipboard).
+  They go through JDownloader's LinkGrabber; with "Start downloading right away" ticked they begin automatically.
+- **Per-package controls:** **Pause / Resume** (disables or enables the package), **Force** (start now,
+  ignoring queue limits), **Folder** (opens the download folder, local JDownloader only) and **Remove**
+  (removes it from the list, asks first, and does not delete downloaded files).
+- **Per-file view:** click the arrow on a package to see its files with their own progress, speed, host and status.
+
 ## Install
 Download `JDProgress-<version>.pext` from the [Releases](../../releases) page and double-click it
 (Playnite installs it), or build it yourself (see below). Then do the JDownloader setup in step 1.

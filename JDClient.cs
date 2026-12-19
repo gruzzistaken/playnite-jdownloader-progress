@@ -1,5 +1,6 @@
 using Playnite.SDK.Data;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
@@ -20,6 +21,23 @@ namespace JDProgress
         public bool enabled { get; set; }
         public int childCount { get; set; }
         public string status { get; set; }
+        public string saveTo { get; set; }
+    }
+
+    public class JDLink
+    {
+        public long uuid { get; set; }
+        public string name { get; set; }
+        public long bytesLoaded { get; set; }
+        public long bytesTotal { get; set; }
+        public long speed { get; set; }
+        public long eta { get; set; }
+        public bool finished { get; set; }
+        public bool running { get; set; }
+        public bool enabled { get; set; }
+        public bool skipped { get; set; }
+        public string status { get; set; }
+        public string host { get; set; }
     }
 
     public class Envelope<T>
@@ -37,14 +55,17 @@ namespace JDProgress
         private readonly Func<string> baseUrl;
         private long rid = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-        // Whether object params are sent as JSON strings (the my.jdownloader style) or as raw objects.
-        // The client tries one and falls back to the other automatically, then remembers what worked.
+        // Whether complex object params are sent as JSON strings (the my.jdownloader style) or as raw objects.
+        // Booleans, numbers, strings and arrays are always sent raw. The client tries one style and falls
+        // back to the other automatically, then remembers what worked.
         private bool paramsAsStrings = true;
 
         public JDClient(Func<string> baseUrl)
         {
             this.baseUrl = baseUrl;
         }
+
+        // ---- reading ----------------------------------------------------------------
 
         public Task<List<JDPackage>> QueryPackagesAsync()
         {
@@ -57,6 +78,27 @@ namespace JDProgress
                 eta = true,
                 finished = true,
                 running = true,
+                saveTo = true,
+                speed = true,
+                status = true,
+                maxResults = -1,
+                startAt = 0
+            });
+        }
+
+        public Task<List<JDLink>> QueryLinksAsync(long packageId)
+        {
+            return CallAsync<List<JDLink>>("/downloadsV2/queryLinks", new
+            {
+                packageUUIDs = new[] { packageId },
+                bytesLoaded = true,
+                bytesTotal = true,
+                enabled = true,
+                eta = true,
+                finished = true,
+                host = true,
+                running = true,
+                skipped = true,
                 speed = true,
                 status = true,
                 maxResults = -1,
@@ -66,23 +108,44 @@ namespace JDProgress
 
         public Task<string> GetStateAsync() { return CallAsync<string>("/downloadcontroller/getCurrentState"); }
         public Task<long> GetSpeedAsync() { return CallAsync<long>("/downloadcontroller/getSpeedInBps"); }
-        public Task StartAsync() { return CallAsync<bool>("/downloadcontroller/start"); }
-        public Task StopAsync() { return CallAsync<bool>("/downloadcontroller/stop"); }
-        public Task PauseAsync(bool value) { return CallAsync<bool>("/downloadcontroller/pause", value); }
+
+        // ---- global controls ----------------------------------------------------------
+
+        public Task StartAsync() { return CommandAsync("/downloadcontroller/start"); }
+        public Task StopAsync() { return CommandAsync("/downloadcontroller/stop"); }
+        public Task PauseAsync(bool value) { return CommandAsync("/downloadcontroller/pause", value); }
+
+        // ---- package controls ---------------------------------------------------------
+
+        /// <summary>Disabling a package is how JDownloader "pauses" it; enabling resumes it.</summary>
+        public Task SetPackageEnabledAsync(long packageId, bool enabled)
+        {
+            return CommandAsync("/downloadsV2/setEnabled", enabled, new long[0], new[] { packageId });
+        }
+
+        public Task ForceStartPackageAsync(long packageId)
+        {
+            return CommandAsync("/downloadcontroller/forceDownload", new long[0], new[] { packageId });
+        }
+
+        /// <summary>Removes the package from JDownloader's list (it does not delete files).</summary>
+        public Task RemovePackageAsync(long packageId)
+        {
+            return CommandAsync("/downloadsV2/removeLinks", new long[0], new[] { packageId });
+        }
+
+        // ---- adding links -------------------------------------------------------------
+
+        public Task AddLinksAsync(string links, bool autostart)
+        {
+            return CommandAsync("/linkgrabberv2/addLinks", new { autostart = autostart, links = links });
+        }
+
+        // ---- plumbing -----------------------------------------------------------------
 
         private async Task<T> CallAsync<T>(string path, params object[] args)
         {
-            string text;
-            try
-            {
-                text = await PostAsync(path, args, paramsAsStrings).ConfigureAwait(false);
-            }
-            catch (HttpRequestException) when (HasObjectArg(args))
-            {
-                // Try the other param encoding once.
-                text = await PostAsync(path, args, !paramsAsStrings).ConfigureAwait(false);
-                paramsAsStrings = !paramsAsStrings;
-            }
+            var text = await SendAsync(path, args).ConfigureAwait(false);
 
             // The API may answer {"data": ...} or a bare value. Wrap bare values so everything parses
             // through Envelope<T> (FromJson<T> only accepts reference types, and we need long/bool too).
@@ -94,11 +157,37 @@ namespace JDProgress
             return Serialization.FromJson<Envelope<T>>(text).data;
         }
 
-        private static bool HasObjectArg(object[] args)
+        /// <summary>For calls where only success matters (some return nothing at all).</summary>
+        private async Task CommandAsync(string path, params object[] args)
+        {
+            await SendAsync(path, args).ConfigureAwait(false);
+        }
+
+        private async Task<string> SendAsync(string path, object[] args)
+        {
+            try
+            {
+                return await PostAsync(path, args, paramsAsStrings).ConfigureAwait(false);
+            }
+            catch (HttpRequestException) when (HasComplexArg(args))
+            {
+                // Try the other param encoding once.
+                var text = await PostAsync(path, args, !paramsAsStrings).ConfigureAwait(false);
+                paramsAsStrings = !paramsAsStrings;
+                return text;
+            }
+        }
+
+        private static bool IsComplex(object a)
+        {
+            return a != null && !(a is bool) && !(a is string) && !(a is IEnumerable) && !a.GetType().IsPrimitive;
+        }
+
+        private static bool HasComplexArg(object[] args)
         {
             foreach (var a in args)
             {
-                if (!(a is bool)) { return true; }
+                if (IsComplex(a)) { return true; }
             }
             return false;
         }
@@ -108,7 +197,7 @@ namespace JDProgress
             var ps = new List<object>();
             foreach (var a in args)
             {
-                ps.Add(asStrings && !(a is bool) ? (object)Serialization.ToJson(a) : a);
+                ps.Add(asStrings && IsComplex(a) ? (object)Serialization.ToJson(a) : a);
             }
 
             var body = Serialization.ToJson(new { @params = ps, rid = ++rid, apiVer = 1 });

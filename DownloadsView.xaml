@@ -7,6 +7,8 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -25,24 +27,82 @@
         <ProgressBar Grid.Row="1" Height="8" Margin="0,16,0,8" Minimum="0" Maximum="100"
                      Value="{Binding OverallPercent, Mode=OneWay}" />
 
-        <CheckBox Grid.Row="2" Content="Hide finished" IsChecked="{Binding HideFinished}" Margin="0,4,0,12"
+        <TextBlock Grid.Row="2" Text="{Binding Notice}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+        <StackPanel Grid.Row="3" Margin="0,4,0,10">
+            <TextBlock Text="Add links" Opacity="0.7" Margin="0,0,0,4" />
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Margin="8,0,0,0">
+                    <Button Content="Add" Command="{Binding AddLinksCommand}" Padding="14,5" Margin="0,0,0,6" />
+                    <Button Content="Paste" Command="{Binding PasteCommand}" Padding="14,5" />
+                </StackPanel>
+                <TextBox Text="{Binding NewLinks, UpdateSourceTrigger=PropertyChanged}"
+                         AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="120"
+                         VerticalScrollBarVisibility="Auto" />
+            </DockPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                <CheckBox Content="Start downloading right away" IsChecked="{Binding AutoStart}"
+                          Foreground="{DynamicResource TextBrush}" />
+                <TextBlock Text="{Binding AddNotice}" Opacity="0.7" Margin="16,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+
+        <CheckBox Grid.Row="4" Content="Hide finished" IsChecked="{Binding HideFinished}" Margin="0,4,0,12"
                   Foreground="{DynamicResource TextBrush}" />
 
-        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding Packages}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Grid Margin="0,0,12,14">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <TextBlock Text="{Binding Name}" FontSize="15" TextTrimming="CharacterEllipsis" />
-                            <ProgressBar Grid.Row="1" Height="6" Margin="0,5" Minimum="0" Maximum="100"
-                                         Value="{Binding Percent, Mode=OneWay}" />
-                            <TextBlock Grid.Row="2" Text="{Binding Detail}" Opacity="0.7" TextTrimming="CharacterEllipsis" />
-                        </Grid>
+                        <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}"
+                                  HorizontalContentAlignment="Stretch"
+                                  Margin="0,0,12,12"
+                                  Foreground="{DynamicResource TextBrush}">
+                            <Expander.Header>
+                                <Grid HorizontalAlignment="Stretch">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                        <TextBlock Text="{Binding Name}" FontSize="15" TextTrimming="CharacterEllipsis" />
+                                        <ProgressBar Height="6" Margin="0,5" Minimum="0" Maximum="100"
+                                                     Value="{Binding Percent, Mode=OneWay}" />
+                                        <TextBlock Text="{Binding Detail}" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="{Binding PauseLabel}" Command="{Binding TogglePauseCommand}"
+                                                Padding="10,3" Margin="0,0,6,0"
+                                                ToolTip="Pause (disable) or resume this package" />
+                                        <Button Content="Force" Command="{Binding ForceStartCommand}"
+                                                Padding="10,3" Margin="0,0,6,0"
+                                                ToolTip="Start this package now, ignoring the queue limits" />
+                                        <Button Content="Folder" Command="{Binding OpenFolderCommand}"
+                                                Padding="10,3" Margin="0,0,6,0"
+                                                ToolTip="Open the download folder" />
+                                        <Button Content="Remove" Command="{Binding RemoveCommand}"
+                                                Padding="10,3"
+                                                ToolTip="Remove from JDownloader's list (keeps downloaded files)" />
+                                    </StackPanel>
+                                </Grid>
+                            </Expander.Header>
+                            <StackPanel Margin="24,8,0,0">
+                                <TextBlock Text="{Binding FilesStatus}" Opacity="0.7" Margin="0,0,0,6" />
+                                <ItemsControl ItemsSource="{Binding Files}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,0,0,8">
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                <ProgressBar Height="4" Margin="0,3" Minimum="0" Maximum="100"
+                                                             Value="{Binding Percent, Mode=OneWay}" />
+                                                <TextBlock Text="{Binding Detail}" Opacity="0.7" FontSize="12"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Expander>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
