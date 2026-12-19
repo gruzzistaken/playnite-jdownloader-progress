@@ -1,0 +1,61 @@
+using Playnite.SDK;
+using Playnite.SDK.Data;
+using System.Collections.Generic;
+
+namespace JDProgress
+{
+    public class JDSettings : ObservableObject
+    {
+        private string host = "127.0.0.1";
+        private int port = 3128;
+        private int pollSeconds = 2;
+
+        public string Host { get { return host; } set { SetValue(ref host, value); } }
+        public int Port { get { return port; } set { SetValue(ref port, value); } }
+        public int PollSeconds { get { return pollSeconds; } set { SetValue(ref pollSeconds, value); } }
+
+        [DontSerialize]
+        public string BaseUrl { get { return "http://" + Host + ":" + Port; } }
+    }
+
+    public class JDSettingsViewModel : ObservableObject, ISettings
+    {
+        private readonly JDProgressPlugin plugin;
+        private JDSettings backup;
+
+        // The same instance is kept for the lifetime of the plugin so open views always see current values.
+        public JDSettings Settings { get; }
+
+        public JDSettingsViewModel(JDProgressPlugin plugin)
+        {
+            this.plugin = plugin;
+            Settings = plugin.LoadPluginSettings<JDSettings>() ?? new JDSettings();
+        }
+
+        public void BeginEdit()
+        {
+            backup = Serialization.GetClone(Settings);
+        }
+
+        public void CancelEdit()
+        {
+            Settings.Host = backup.Host;
+            Settings.Port = backup.Port;
+            Settings.PollSeconds = backup.PollSeconds;
+        }
+
+        public void EndEdit()
+        {
+            plugin.SavePluginSettings(Settings);
+        }
+
+        public bool VerifySettings(out List<string> errors)
+        {
+            errors = new List<string>();
+            if (string.IsNullOrWhiteSpace(Settings.Host)) { errors.Add("Host can't be empty."); }
+            if (Settings.Port < 1 || Settings.Port > 65535) { errors.Add("Port must be between 1 and 65535."); }
+            if (Settings.PollSeconds < 1 || Settings.PollSeconds > 60) { errors.Add("Refresh interval must be 1-60 seconds."); }
+            return errors.Count == 0;
+        }
+    }
+}
