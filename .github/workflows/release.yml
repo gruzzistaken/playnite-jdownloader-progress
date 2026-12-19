@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build
+        run: dotnet build JDProgress.csproj -c Release
+
+      - name: Package .pext
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path pkg | Out-Null
+          Copy-Item bin/Release/net462/JDProgress.dll, extension.yaml -Destination pkg
+          Compress-Archive -Path pkg/* -DestinationPath JDProgress.zip
+          Rename-Item JDProgress.zip "JDProgress-${{ github.ref_name }}.pext"
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: '*.pext'
+          prerelease: true
+          generate_release_notes: true

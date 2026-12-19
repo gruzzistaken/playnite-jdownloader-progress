@@ -8,6 +8,10 @@ It talks to JDownloader's local API, so there's no my.jdownloader.org account or
 
 > Status: untested against a live Playnite/JDownloader setup. Issues and PRs welcome.
 
+## Install
+Download `JDProgress-<version>.pext` from the [Releases](../../releases) page and double-click it
+(Playnite installs it), or build it yourself (see below). Then do the JDownloader setup in step 1.
+
 ## Setup
 1. In JDownloader: Settings > Advanced Settings > search `RemoteAPI` > enable **Deprecated API**
    (keep "localhost only" on if JDownloader runs on the same PC). The default port is 3128.
