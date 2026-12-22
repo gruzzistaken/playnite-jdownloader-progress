@@ -256,7 +256,9 @@ namespace JDProgress
         private readonly JDClient client;
         private readonly DispatcherTimer timer = new DispatcherTimer();
         private bool busy;
-        private bool paused;
+        private bool isAdding;
+        private int failedRefreshes;
+        private string state = ""; // as JDownloader last reported it
         private bool hideFinished;
         private string headline = "JDownloader";
         private string status = "Connecting...";
@@ -283,7 +285,8 @@ namespace JDProgress
         public string Status { get { return status; } set { SetValue(ref status, value); } }
         public string Notice { get { return notice; } set { SetValue(ref notice, value); } }
         public double OverallPercent { get { return overallPercent; } set { SetValue(ref overallPercent, value); } }
-        public string PauseLabel { get { return paused ? "Resume" : "Pause"; } }
+        private bool IsPaused { get { return state == "PAUSE"; } }
+        public string PauseLabel { get { return IsPaused ? "Resume" : "Pause"; } }
 
         public string NewLinks { get { return newLinks; } set { SetValue(ref newLinks, value); } }
         public bool AutoStart { get { return autoStart; } set { SetValue(ref autoStart, value); } }
@@ -313,12 +316,7 @@ namespace JDProgress
 
             StartCommand = new RelayCommand(async () => await RunAsync(() => client.StartAsync()));
             StopCommand = new RelayCommand(async () => await RunAsync(() => client.StopAsync()));
-            PauseCommand = new RelayCommand(async () =>
-            {
-                await RunAsync(() => client.PauseAsync(!paused));
-                paused = !paused;
-                OnPropertyChanged(nameof(PauseLabel));
-            });
+            PauseCommand = new RelayCommand(async () => await TogglePauseAsync());
             AddLinksCommand = new RelayCommand(async () => await AddLinksAsync());
             PasteCommand = new RelayCommand(() => PasteLinks());
         }
@@ -359,26 +357,61 @@ namespace JDProgress
             }
         }
 
+        private async Task TogglePauseAsync()
+        {
+            var nothingToPause = false;
+            await RunAsync(async () =>
+            {
+                // Ask first: JDownloader may have been paused, resumed or stopped in its own window.
+                SetState(await client.GetStateAsync());
+                if (IsPaused) { await client.PauseAsync(false); }
+                else if (state == "RUNNING") { await client.PauseAsync(true); }
+                else { nothingToPause = true; }
+            });
+            if (nothingToPause) { Notice = "Nothing is downloading, so there is nothing to pause."; }
+        }
+
+        private void SetState(string value)
+        {
+            state = value ?? "";
+            OnPropertyChanged(nameof(PauseLabel));
+        }
+
         private async Task AddLinksAsync()
         {
+            if (isAdding) { return; }
             var text = (NewLinks ?? "").Trim();
             if (text.Length == 0)
             {
                 AddNotice = "Paste one or more links first.";
                 return;
             }
+            isAdding = true;
             try
             {
-                await client.AddLinksAsync(text, AutoStart);
+                AddNotice = "Sending to JDownloader...";
+                var job = await client.AddLinksAsJobAsync(text, null);
                 NewLinks = "";
-                AddNotice = AutoStart
-                    ? "Sent to JDownloader. It can take a few seconds to resolve the links."
-                    : "Sent to JDownloader's LinkGrabber (not started).";
+                if (!AutoStart)
+                {
+                    AddNotice = "Sent to JDownloader's LinkGrabber (not started).";
+                    return;
+                }
+
+                AddNotice = "Sent. Waiting for JDownloader to check the links...";
+                var started = await client.StartJobAsync(job, TimeSpan.FromMinutes(2));
+                AddNotice = started > 0
+                    ? "Downloading " + started + (started == 1 ? " file." : " files.")
+                    : "JDownloader found nothing it can download there. Check its LinkGrabber.";
                 await RefreshAsync();
             }
             catch (Exception ex)
             {
                 AddNotice = "Couldn't add links: " + ex.Message;
+            }
+            finally
+            {
+                isAdding = false;
             }
         }
 
@@ -408,15 +441,16 @@ namespace JDProgress
             try
             {
                 var packages = await client.QueryPackagesAsync() ?? new List<JDPackage>();
-                var state = await client.GetStateAsync();
+                SetState(await client.GetStateAsync());
                 var speed = await client.GetSpeedAsync();
+                failedRefreshes = 0;
 
                 var loaded = packages.Sum(p => p.bytesLoaded);
                 var total = packages.Sum(p => p.bytesTotal);
                 OverallPercent = total > 0 ? loaded * 100.0 / total : 0;
 
                 var active = packages.Count(p => p.running && !p.finished);
-                Headline = "JDownloader  ·  " + (state ?? "?") + (speed > 0 ? "  ·  " + Fmt.Bytes(speed) + "/s" : "");
+                Headline = "JDownloader  ·  " + (state.Length > 0 ? state : "?") + (speed > 0 ? "  ·  " + Fmt.Bytes(speed) + "/s" : "");
                 Status = packages.Count(p => !p.finished) + " in queue, " + active + " active, " +
                          packages.Count(p => p.finished) + " finished";
 
@@ -432,6 +466,13 @@ namespace JDProgress
                 Headline = "JDownloader  ·  not reachable";
                 Status = "Can't connect to " + settings.Settings.BaseUrl +
                          ". Is JDownloader running with the Deprecated API enabled? (Settings > Advanced Settings > RemoteAPI)";
+                // One slow answer is no reason to empty the list, but after two the rows are out of date.
+                if (++failedRefreshes >= 2)
+                {
+                    Packages.Clear();
+                    OverallPercent = 0;
+                    SetState("");
+                }
             }
             finally
             {

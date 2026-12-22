@@ -150,13 +150,8 @@ namespace JDProgress
 
         // ---- adding links -------------------------------------------------------------
 
-        public Task AddLinksAsync(string links, bool autostart)
-        {
-            return CommandAsync("/linkgrabberv2/addLinks", new { autostart = autostart, links = links });
-        }
-
         /// <summary>
-        /// Adds links to the LinkGrabber without starting them, grouped in one package, and returns the
+        /// Adds links to the LinkGrabber without starting them, grouped in one package if a name is given, and returns the
         /// job id that identifies them.
         /// </summary>
         public async Task<long> AddLinksAsJobAsync(string links, string packageName)
