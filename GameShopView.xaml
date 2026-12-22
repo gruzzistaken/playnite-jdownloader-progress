@@ -37,11 +37,24 @@
                         <DataTemplate>
                             <Border Width="190" Margin="0,0,14,14" Background="#22808080" CornerRadius="4">
                                 <DockPanel>
-                                    <!-- The title shows through where there is no cover, or while it loads. -->
-                                    <Grid DockPanel.Dock="Top" Height="140" Background="#33000000">
-                                        <TextBlock Text="{Binding Title}" Opacity="0.35" FontSize="16" TextWrapping="Wrap"
-                                                   TextAlignment="Center" VerticalAlignment="Center" Margin="10" />
-                                        <Image Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <!-- As tall as the cover needs. The title stands in while it loads, or if there is none. -->
+                                    <Grid DockPanel.Dock="Top" Background="#33000000">
+                                        <Border Height="140">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ActualHeight, ElementName=Cover}" Value="0">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding Title}" Opacity="0.35" FontSize="16" TextWrapping="Wrap"
+                                                       TextAlignment="Center" VerticalAlignment="Center" Margin="10" />
+                                        </Border>
+                                        <Image x:Name="Cover" Stretch="Uniform" MaxHeight="380" HorizontalAlignment="Center"
+                                               VerticalAlignment="Top">
                                             <Image.Style>
                                                 <Style TargetType="Image">
                                                     <Style.Triggers>
@@ -56,7 +69,7 @@
                                             </Image.Source>
                                         </Image>
                                     </Grid>
-                                    <StackPanel Margin="10,8,10,10">
+                                    <StackPanel VerticalAlignment="Bottom" Margin="10,8,10,10">
                                         <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
                                         <TextBlock Text="{Binding Source}" Opacity="0.7" FontSize="12"
                                                    TextTrimming="CharacterEllipsis" Margin="0,2,0,8" />

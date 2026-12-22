@@ -64,7 +64,7 @@ Each line is an address with `{query}` where the game's name goes, then any of t
 | `title=name` | Field with the result's title | `title`, then `name` |
 | `link=files.url` | Field with the link, or a pattern (see below) | `download_url`, then `link`, then `url` |
 | `list=data.results` | Where the list of results is | The first list whose entries have a title and a link |
-| `image=cover` | Field or pattern with a picture, for the game shop | No pictures |
+| `image=art.cover` | Field or pattern with the cover's address, for the game shop. Tall and wide covers both fit | `image`, then `cover`, `cover_url`, `thumbnail` |
 | `browse=https://...` | Address that lists games without a search, for the game shop | Only searching works, unless the main address has no `{query}` |
 | `header=X-Api-Key: abc` | Header to send, for example a key. Can be repeated | No extra headers |
 

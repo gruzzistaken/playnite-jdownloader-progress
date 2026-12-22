@@ -20,7 +20,7 @@ namespace JDProgress
         public string Address { get; private set; }
         /// <summary>Lists games without a search, or null if the API can't.</summary>
         public string BrowseAddress { get; private set; }
-        public string ImagePath { get; private set; }
+        public string[] ImagePaths { get; private set; }
         /// <summary>Replaced by the page number, counting from 1.</summary>
         public const string PagePlaceholder = "{page}";
 
@@ -50,6 +50,7 @@ namespace JDProgress
                 Address = parts[0],
                 TitlePaths = new[] { "title", "name" },
                 LinkPaths = new[] { "download_url", "link", "url" },
+                ImagePaths = new[] { "image", "cover", "cover_url", "thumbnail" },
                 Headers = new List<KeyValuePair<string, string>>()
             };
             // Messages leave the rest of the line out, since it may hold a key.
@@ -67,7 +68,7 @@ namespace JDProgress
                 if (name == "list" && value.Length > 0) { api.ListPath = value; }
                 else if (name == "title" && value.Length > 0) { api.TitlePaths = new[] { value }; }
                 else if (name == "link" && value.Length > 0) { api.LinkPaths = new[] { value }; }
-                else if (name == "image" && value.Length > 0) { api.ImagePath = value; }
+                else if (name == "image" && value.Length > 0) { api.ImagePaths = new[] { value }; }
                 else if (name == "browse" && IsAddress(value)) { api.BrowseAddress = value; }
                 else if (name == "header" && colon > 0)
                 {
@@ -226,8 +227,7 @@ namespace JDProgress
                     Kind = links.Count == 1 ? "Link" : links.Count + " links",
                     FindFiles = links.Count == 1 ? (Func<Task<List<string>>>)null : () => Task.FromResult(links),
                     Source = url.Host,
-                    Image = api.ImagePath == null ? null
-                        : FeedSearch.Absolute(TextsOrFill(entry, api.ImagePath).FirstOrDefault(), url)
+                    Image = FeedSearch.Absolute(TextsOrFill(entry, api.ImagePaths).FirstOrDefault(), url)
                 });
             }
             return items;
@@ -235,13 +235,13 @@ namespace JDProgress
 
         private static List<string> Links(object entry, JsonApi api)
         {
-            // Only a link that was set can be a pattern; the default field names have no braces.
-            return api.LinkPaths.Length == 1 ? TextsOrFill(entry, api.LinkPaths[0]) : Texts(entry, api.LinkPaths);
+            return TextsOrFill(entry, api.LinkPaths);
         }
 
-        private static List<string> TextsOrFill(object entry, string path)
+        private static List<string> TextsOrFill(object entry, string[] paths)
         {
-            return path.Contains("{") ? Fill(entry, path) : Texts(entry, new[] { path });
+            // Only a path that was set can be a pattern; the default field names have no braces.
+            return paths[0].Contains("{") ? Fill(entry, paths[0]) : Texts(entry, paths);
         }
 
         /// <summary>
