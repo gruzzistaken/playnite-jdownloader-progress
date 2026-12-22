@@ -161,7 +161,9 @@ namespace JDProgress
                 assignJobID = true,
                 autostart = false,
                 links = links,
-                packageName = packageName
+                packageName = packageName,
+                // Some sites' links come with a package name of their own, which would win otherwise.
+                overwritePackagizerRules = packageName != null
             }).ConfigureAwait(false);
             if (job == null) { throw new InvalidOperationException("JDownloader didn't confirm the links."); }
             return job.id;

@@ -122,17 +122,21 @@ namespace JDProgress
             return wanted.All(have.Contains);
         }
 
-        internal static List<string> Words(string text)
+        internal static List<string> Words(string text, bool keepApostrophes = false)
         {
             var sb = new StringBuilder();
             foreach (var c in (text ?? "").Normalize(NormalizationForm.FormD))
             {
                 // "Baldur's" and "Pokémon" should match "Baldurs" and "Pokemon".
-                if (c == '\'' || c == '\u2019' ||
-                    CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) { continue; }
+                if (c == '\'' || c == '\u2019')
+                {
+                    if (keepApostrophes) { sb.Append('\''); }
+                    continue;
+                }
+                if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) { continue; }
                 sb.Append(char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : ' ');
             }
-            return Regex.Split(sb.ToString(), @"\s+").Where(w => w.Length > 0).ToList();
+            return Regex.Split(sb.ToString(), @"\s+").Where(w => w.Trim('\'').Length > 0).ToList();
         }
 
         private static XElement Child(XElement e, string name)

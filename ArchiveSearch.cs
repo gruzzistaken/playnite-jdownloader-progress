@@ -38,7 +38,8 @@ namespace JDProgress
 
         public async Task<List<FeedItem>> SearchAsync(string query)
         {
-            var words = FeedSearch.Words(query);
+            // The Archive only finds "Baldur's" with its apostrophe.
+            var words = FeedSearch.Words(query, keepApostrophes: true);
             if (words.Count == 0) { return new List<FeedItem>(); }
 
             var url = Site + "/advancedsearch.php?output=json&rows=100&fl[]=identifier&fl[]=title&fl[]=year" +
