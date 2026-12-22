@@ -69,14 +69,32 @@
                         </StackPanel>
                         <TextBlock Text="{Binding SelectedGame.FilesSummary}" VerticalAlignment="Center" />
                     </DockPanel>
-                    <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding SelectedGame.Files}">
+                    <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding SelectedGame.Hosts}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <CheckBox IsChecked="{Binding IsWanted}" IsEnabled="{Binding CanChoose}" Margin="0,0,8,6"
-                                              Foreground="{DynamicResource TextBrush}" ToolTip="{Binding Link}">
-                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                                    </CheckBox>
+                                    <StackPanel Margin="0,0,8,4">
+                                        <DockPanel Margin="0,4,0,6"
+                                                   Visibility="{Binding ShowHeader, Converter={StaticResource BoolToVisibility}}">
+                                            <Button DockPanel.Dock="Right" Content="Use" Command="{Binding UseCommand}" Padding="8,1"
+                                                    ToolTip="Tick this host's files and untick the others" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Opacity="0.7" FontSize="12"
+                                                       VerticalAlignment="Center" Margin="8,0" />
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                        </DockPanel>
+                                        <ItemsControl ItemsSource="{Binding Files}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox IsChecked="{Binding IsWanted}" IsEnabled="{Binding CanChoose}"
+                                                              Margin="0,0,0,6" Foreground="{DynamicResource TextBrush}"
+                                                              ToolTip="{Binding Link}">
+                                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                                    </CheckBox>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

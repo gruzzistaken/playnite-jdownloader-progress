@@ -46,6 +46,40 @@ namespace JDProgress
         }
     }
 
+    /// <summary>The files of a game that are on one site.</summary>
+    public class ShopHostVM
+    {
+        public string Name { get; private set; }
+        public string Count { get; private set; }
+        public List<ShopFileVM> Files { get; private set; }
+        /// <summary>With only one host there is nothing to tell apart.</summary>
+        public bool ShowHeader { get; private set; }
+        public RelayCommand UseCommand { get; private set; }
+
+        public ShopHostVM(string name, List<ShopFileVM> files, bool showHeader, Action<ShopHostVM> use)
+        {
+            Name = name;
+            Files = files;
+            ShowHeader = showHeader;
+            Count = files.Count + (files.Count == 1 ? " file" : " files");
+            UseCommand = new RelayCommand(() => use(this));
+        }
+
+        private static readonly string[] SharedEndings = { "co", "com", "net", "org", "ac", "edu", "gov", "ne", "or" };
+
+        /// <summary>The site a link is on, without the "www" or server name in front: "example.com" for "dl3.example.com".</summary>
+        public static string NameOf(string link)
+        {
+            var address = new Uri(link);
+            var host = address.Host.ToLowerInvariant();
+            var parts = host.Split('.');
+            if (address.HostNameType != UriHostNameType.Dns || parts.Length < 3) { return host; }
+            // Names such as "example.co.uk" need three parts.
+            var keep = parts[parts.Length - 1].Length == 2 && SharedEndings.Contains(parts[parts.Length - 2]) ? 3 : 2;
+            return string.Join(".", parts.Skip(parts.Length - keep));
+        }
+    }
+
     /// <summary>One game in the shop.</summary>
     public class ShopGameVM : ObservableObject
     {
@@ -66,6 +100,8 @@ namespace JDProgress
         public RelayCommand NoFilesCommand { get; private set; }
 
         public List<ShopFileVM> Files { get; private set; }
+        /// <summary>The same files, separated by the site they are on.</summary>
+        public List<ShopHostVM> Hosts { get; private set; }
         public bool HasSeveralFiles { get { return Files.Count > 1; } }
         public bool HasOneFile { get { return Files.Count == 1; } }
         public string FilesSummary { get { return filesSummary; } set { SetValue(ref filesSummary, value); } }
@@ -79,11 +115,21 @@ namespace JDProgress
             Version = item.Version == null ? null : "Version " + item.Version;
             Files = (item.Files ?? new List<FileLink> { new FileLink { Name = item.Title, Link = item.Link } })
                 .Select(f => new ShopFileVM(f, FilesChanged)).ToList();
+            var groups = Files.GroupBy(f => ShopHostVM.NameOf(f.Link)).ToList();
+            Hosts = groups.Select(g => new ShopHostVM(g.Key, g.ToList(), groups.Count > 1, UseHost)).ToList();
+            // Several hosts usually offer the same files, and downloading each of them more than once is no use.
+            UseHost(Hosts[0]);
             FilesChanged();
             AllFilesCommand = new RelayCommand(() => SetAll(true));
             NoFilesCommand = new RelayCommand(() => SetAll(false));
             SelectCommand = new RelayCommand(() => owner.SelectedGame = this);
             DownloadCommand = new RelayCommand(async () => await owner.DownloadAsync(this));
+        }
+
+        /// <summary>Ticks this host's files and no others.</summary>
+        private void UseHost(ShopHostVM host)
+        {
+            foreach (var file in Files.Where(f => f.CanChoose)) { file.IsWanted = host.Files.Contains(file); }
         }
 
         private void SetAll(bool wanted)
@@ -287,6 +333,13 @@ namespace JDProgress
             Notice = string.Join(Environment.NewLine, new[] { summary }.Concat(problems));
         }
 
+        /// <summary>Says which hosts were used, if there was a choice.</summary>
+        private static string HostsOf(ShopGameVM game, List<ShopFileVM> files)
+        {
+            if (game.Hosts.Count < 2) { return ""; }
+            return " from " + string.Join(" and ", game.Hosts.Where(h => h.Files.Any(files.Contains)).Select(h => h.Name));
+        }
+
         private static void MarkSent(List<ShopFileVM> files)
         {
             foreach (var file in files) { file.IsSent = true; }
@@ -317,7 +370,7 @@ namespace JDProgress
                 Notice = "Sent " + game.Title + " to JDownloader. It is checking the links...";
                 var started = await client.StartJobAsync(job, TimeSpan.FromMinutes(2), FileChooser(game, files.Count));
                 Notice = started > 0
-                    ? "Downloading " + game.Title + ". See the JDownloader tab for progress."
+                    ? "Downloading " + game.Title + HostsOf(game, files) + ". See the JDownloader tab for progress."
                     : "JDownloader found nothing it can download for " + game.Title + ".";
                 if (started > 0) { MarkSent(files); }
                 game.ButtonText = started > 0 ? "Started" : "Download";

@@ -21,7 +21,8 @@ Website: https://gruzzistaken.github.io/playnite-jdownloader-progress/
   recent posts; if a site offers a search feed, put `{query}` in its address where the game's name goes.
 - **Game shop:** a page in Playnite's sidebar with the games your JSON APIs list. Browse or search them, and press
   **Download** to send one to JDownloader. Click a game to see its description, version and files, and untick the files you
-  don't want before anything goes to JDownloader. It starts empty: press **Add APIs** to choose where its games come from.
+  don't want before anything goes to JDownloader. If the files are on several hosts, they are listed by host and only the
+  first host's are ticked; press **Use** on another one to switch. It starts empty: press **Add APIs** to choose where its games come from.
 - **JSON APIs:** Find download can also search JSON APIs. None are on by default. In the settings, press
   **Browse APIs** to pick from a list of ready-made ones, or write your own, one per line. **Search feeds** searches
   them together with your feeds. See [JSON APIs](#json-apis) below.
