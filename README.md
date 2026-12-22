@@ -2,7 +2,8 @@
 
 Check your JDownloader 2 downloads without leaving Playnite. This extension adds a **JDownloader**
 button to Playnite's sidebar that opens a tab showing every package with a progress bar, speed, ETA
-and file count, plus Start / Pause / Stop buttons and a "Hide finished" toggle.
+and file count, plus Start / Pause / Stop buttons and a "Hide finished" toggle. It checks this GitHub page for new
+versions when Playnite starts and offers to install them.
 
 It talks to JDownloader's local API, so there's no my.jdownloader.org account or login involved.
 
@@ -16,6 +17,9 @@ It talks to JDownloader's local API, so there's no my.jdownloader.org account or
   browser, or search your own RSS/Atom feeds for the game's name. The links go to JDownloader in a package named
   after the game. No feeds are included: add yours in the extension's settings, one per line. Most feeds only list
   recent posts; if a site offers a search feed, put `{query}` in its address where the game's name goes.
+- **Updates from GitHub:** each time Playnite starts, the extension asks GitHub whether this page has a newer
+  release. If so, you get a Playnite notification; click it to download and install the update. Nothing is installed
+  without your OK, and you can turn the check off in the settings.
 - **Per-package controls:** **Pause / Resume** (disables or enables the package), **Force** (start now,
   ignoring queue limits), **Folder** (opens the download folder, local JDownloader only) and **Remove**
   (removes it from the list, asks first, and does not delete downloaded files).

@@ -1,7 +1,10 @@
 using Playnite.SDK;
+using Playnite.SDK.Events;
 using Playnite.SDK.Plugins;
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -10,9 +13,11 @@ namespace JDProgress
 {
     public class JDProgressPlugin : GenericPlugin
     {
+        private static readonly ILogger logger = LogManager.GetLogger();
         private readonly JDSettingsViewModel settingsVm;
         private readonly JDClient client;
         private readonly FeedSearch feeds = new FeedSearch();
+        private readonly UpdateChecker updates = new UpdateChecker();
         private DownloadsView view;
 
         public override Guid Id { get; } = Guid.Parse("7f3c1a6e-5b2d-4e8a-9c41-2d7e0a9b6f13");
@@ -72,6 +77,52 @@ namespace JDProgress
             window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             window.Show();
             vm.Start();
+        }
+
+        public override void OnApplicationStarted(OnApplicationStartedEventArgs args)
+        {
+            if (settingsVm.Settings.CheckForUpdates) { var ignored = CheckForUpdatesAsync(); }
+        }
+
+        private async Task CheckForUpdatesAsync()
+        {
+            try
+            {
+                var installed = UpdateChecker.InstalledVersion();
+                if (installed == null) { return; }
+                var update = await updates.FindAsync(installed);
+                if (update == null) { return; }
+                PlayniteApi.Notifications.Add(new NotificationMessage(
+                    "JDProgress-update",
+                    "JDownloader Progress " + update.Version + " is available (you have " + installed + "). Click to install it.",
+                    NotificationType.Info,
+                    () => { var ignored = InstallUpdateAsync(update); }));
+            }
+            catch (Exception ex)
+            {
+                // Being offline is normal, so don't bother the user about it.
+                logger.Warn(ex, "Couldn't check GitHub for updates.");
+            }
+        }
+
+        private async Task InstallUpdateAsync(AvailableUpdate update)
+        {
+            var answer = PlayniteApi.Dialogs.ShowMessage(
+                "Download JDownloader Progress " + update.Version + " from GitHub and install it?\n\nPlaynite needs to restart to finish.",
+                "Update JDownloader Progress", MessageBoxButton.YesNo);
+            if (answer != MessageBoxResult.Yes) { return; }
+            try
+            {
+                var package = await updates.DownloadAsync(update);
+                // The same command Windows runs when a .pext file is double-clicked; Playnite does the installing.
+                var playnite = Path.Combine(PlayniteApi.Paths.ApplicationPath, "Playnite.DesktopApp.exe");
+                System.Diagnostics.Process.Start(playnite, "--installext \"" + package + "\"");
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex, "Couldn't install the update.");
+                PlayniteApi.Dialogs.ShowErrorMessage("Couldn't install the update: " + ex.Message, "JDownloader Progress");
+            }
         }
 
         public override ISettings GetSettings(bool firstRunSettings)

@@ -17,6 +17,13 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      # The update check compares these; if they differ, it would offer the same update forever.
+      - name: Check that the tag matches extension.yaml
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path extension.yaml -Pattern '^Version:\s*(\S+)').Matches[0].Groups[1].Value
+          if ("v$version" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} doesn't match version $version" }
+
       - name: Build
         run: dotnet build JDProgress.csproj -c Release
 

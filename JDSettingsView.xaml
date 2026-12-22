@@ -19,6 +19,11 @@
         <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,12"
                    Text="Most feeds only list recent posts. If a site has a search feed, put {query} where the game's name goes to search the whole site." />
 
+        <CheckBox Content="Check GitHub for updates when Playnite starts" IsChecked="{Binding Settings.CheckForUpdates}"
+                  Foreground="{DynamicResource TextBrush}" />
+        <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,4,0,12"
+                   Text="If there is a newer version, you get a notification. Nothing is installed unless you click it and agree." />
+
         <TextBlock TextWrapping="Wrap" Opacity="0.7"
                    Text="In JDownloader: Settings > Advanced Settings > search 'RemoteAPI' and enable 'Deprecated API'. Leave 'localhost only' on if JDownloader runs on this PC." />
     </StackPanel>

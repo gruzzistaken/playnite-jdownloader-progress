@@ -10,6 +10,7 @@ namespace JDProgress
         private int port = 3128;
         private int pollSeconds = 2;
         private string feedUrls = "";
+        private bool checkForUpdates = true;
 
         public string Host { get { return host; } set { SetValue(ref host, value); } }
         public int Port { get { return port; } set { SetValue(ref port, value); } }
@@ -17,6 +18,8 @@ namespace JDProgress
 
         /// <summary>The user's own RSS/Atom feeds, one address per line.</summary>
         public string FeedUrls { get { return feedUrls; } set { SetValue(ref feedUrls, value); } }
+
+        public bool CheckForUpdates { get { return checkForUpdates; } set { SetValue(ref checkForUpdates, value); } }
 
         [DontSerialize]
         public string BaseUrl { get { return "http://" + Host + ":" + Port; } }
@@ -47,6 +50,7 @@ namespace JDProgress
             Settings.Port = backup.Port;
             Settings.PollSeconds = backup.PollSeconds;
             Settings.FeedUrls = backup.FeedUrls;
+            Settings.CheckForUpdates = backup.CheckForUpdates;
         }
 
         public void EndEdit()

@@ -3,7 +3,6 @@ name: Build
 # Compiles on every push so build errors show up in the Actions tab without making a release.
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:
@@ -18,3 +17,12 @@ jobs:
 
       - name: Build
         run: dotnet build JDProgress.csproj -c Release
+
+      - name: Keep the build for testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: JDProgress
+          path: |
+            bin/Release/net462/JDProgress.dll
+            bin/Release/net462/extension.yaml
+          if-no-files-found: error
