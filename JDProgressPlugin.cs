@@ -17,6 +17,7 @@ namespace JDProgress
         private readonly JDSettingsViewModel settingsVm;
         private readonly JDClient client;
         private readonly FeedSearch feeds = new FeedSearch();
+        private readonly ArchiveSearch archive = new ArchiveSearch();
         private readonly UpdateChecker updates = new UpdateChecker();
         private DownloadsView view;
 
@@ -67,7 +68,7 @@ namespace JDProgress
 
         private void ShowFindDownload(string gameName)
         {
-            var vm = new FindDownloadViewModel(gameName, settingsVm, client, feeds);
+            var vm = new FindDownloadViewModel(gameName, settingsVm, client, feeds, archive);
             var window = PlayniteApi.Dialogs.CreateWindow(new WindowCreationOptions { ShowMinimizeButton = false });
             window.Title = "Find download";
             window.Width = 760;

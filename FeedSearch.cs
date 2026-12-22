@@ -13,13 +13,15 @@ using System.Xml.Linq;
 
 namespace JDProgress
 {
-    /// <summary>One entry of an RSS or Atom feed.</summary>
+    /// <summary>One search result: an entry of an RSS or Atom feed, or an Internet Archive item.</summary>
     public class FeedItem
     {
         public string Title { get; set; }
         public string Link { get; set; }
-        /// <summary>True when the feed attached a file (an enclosure), false when Link is a web page.</summary>
-        public bool IsFile { get; set; }
+        /// <summary>What Link leads to, in words for the user.</summary>
+        public string Kind { get; set; }
+        /// <summary>Looks up the files to download when Link itself is only a page about them; otherwise null.</summary>
+        public Func<Task<List<string>>> FindFiles { get; set; }
         public string Source { get; set; }
         public DateTimeOffset? Published { get; set; }
     }
@@ -102,7 +104,8 @@ namespace JDProgress
                 {
                     Title = WebUtility.HtmlDecode(Text(e, "title")),
                     Link = link,
-                    IsFile = file != null,
+                    // An enclosure is a file the feed attached; anything else is a web page.
+                    Kind = file != null ? "File" : "Web page",
                     Source = source,
                     Published = hasDate ? date : (DateTimeOffset?)null
                 });
@@ -119,7 +122,7 @@ namespace JDProgress
             return wanted.All(have.Contains);
         }
 
-        private static List<string> Words(string text)
+        internal static List<string> Words(string text)
         {
             var sb = new StringBuilder();
             foreach (var c in (text ?? "").Normalize(NormalizationForm.FormD))

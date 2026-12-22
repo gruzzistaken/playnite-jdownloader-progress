@@ -17,6 +17,10 @@ It talks to JDownloader's local API, so there's no my.jdownloader.org account or
   browser, or search your own RSS/Atom feeds for the game's name. The links go to JDownloader in a package named
   after the game. No feeds are included: add yours in the extension's settings, one per line. Most feeds only list
   recent posts; if a site offers a search feed, put `{query}` in its address where the game's name goes.
+- **Internet Archive search:** in the Find download window, **Search Archive** looks for the game on archive.org.
+  It only covers demos, shareware and freeware: the Archive's MS-DOS and Windows 3.x shareware collections, and the
+  entries in its Classic PC Games collection whose title says demo, shareware, freeware or trial. These are mostly
+  older games. The rest of the Archive is left out because it also has uploads of full commercial games.
 - **Updates from GitHub:** each time Playnite starts, the extension asks GitHub whether this page has a newer
   release. If so, you get a Playnite notification; click it to download and install the update. Nothing is installed
   without your OK, and you can turn the check off in the settings.

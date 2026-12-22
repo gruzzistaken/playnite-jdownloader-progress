@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace JDProgress
 {
-    /// <summary>One feed entry in the search results.</summary>
+    /// <summary>One row in the search results.</summary>
     public class FeedResultVM
     {
         public string Title { get; private set; }
@@ -19,13 +19,13 @@ namespace JDProgress
         {
             Title = item.Title;
             var parts = new List<string>();
-            parts.Add(item.IsFile ? "File" : "Web page");
+            parts.Add(item.Kind);
             parts.Add(item.Source);
             if (item.Published.HasValue) { parts.Add(item.Published.Value.LocalDateTime.ToShortDateString()); }
             parts.Add(new Uri(item.Link).Host);
             Detail = string.Join("  ·  ", parts);
 
-            UseCommand = new RelayCommand(() => owner.AddToLinks(item.Link));
+            UseCommand = new RelayCommand(async () => await owner.UseAsync(item));
             OpenCommand = new RelayCommand(() => owner.OpenInBrowser(item.Link));
         }
     }
@@ -36,6 +36,7 @@ namespace JDProgress
         private readonly JDSettingsViewModel settings;
         private readonly JDClient client;
         private readonly FeedSearch feeds;
+        private readonly ArchiveSearch archive;
         private string query;
         private string links = "";
         private bool autoStart = true;
@@ -54,20 +55,24 @@ namespace JDProgress
         public string SendNotice { get { return sendNotice; } set { SetValue(ref sendNotice, value); } }
 
         public RelayCommand SearchFeedsCommand { get; private set; }
+        public RelayCommand SearchArchiveCommand { get; private set; }
         public RelayCommand SearchWebCommand { get; private set; }
         public RelayCommand PasteCommand { get; private set; }
         public RelayCommand SendCommand { get; private set; }
 
-        public FindDownloadViewModel(string gameName, JDSettingsViewModel settings, JDClient client, FeedSearch feeds)
+        public FindDownloadViewModel(string gameName, JDSettingsViewModel settings, JDClient client, FeedSearch feeds,
+            ArchiveSearch archive)
         {
             this.settings = settings;
             this.client = client;
             this.feeds = feeds;
+            this.archive = archive;
             GameName = gameName;
             query = gameName;
             Results = new ObservableCollection<FeedResultVM>();
 
             SearchFeedsCommand = new RelayCommand(async () => await SearchFeedsAsync());
+            SearchArchiveCommand = new RelayCommand(async () => await SearchArchiveAsync());
             SearchWebCommand = new RelayCommand(() => SearchWeb());
             PasteCommand = new RelayCommand(() => Paste());
             SendCommand = new RelayCommand(async () => await SendAsync());
@@ -136,6 +141,37 @@ namespace JDProgress
             }
         }
 
+        private async Task SearchArchiveAsync()
+        {
+            if (isSearching) { return; }
+            var text = (Query ?? "").Trim();
+            Results.Clear();
+            if (text.Length == 0)
+            {
+                SearchNotice = "Type a name to search for.";
+                return;
+            }
+
+            isSearching = true;
+            SearchNotice = "Searching the Internet Archive...";
+            try
+            {
+                var found = await archive.SearchAsync(text);
+                foreach (var item in found) { Results.Add(new FeedResultVM(item, this)); }
+                SearchNotice = found.Count == 0
+                    ? "The Internet Archive has no demo or shareware by that name. It mostly has older games; a shorter name may find more."
+                    : found.Count + (found.Count == 1 ? " match" : " matches") + ". These are demos, shareware and freeware, not full commercial games.";
+            }
+            catch (Exception ex)
+            {
+                SearchNotice = "Couldn't search the Internet Archive: " + (ex is TaskCanceledException ? "timed out" : ex.Message);
+            }
+            finally
+            {
+                isSearching = false;
+            }
+        }
+
         private void SearchWeb()
         {
             var text = (Query ?? "").Trim();
@@ -161,7 +197,28 @@ namespace JDProgress
             }
         }
 
-        internal void AddToLinks(string text)
+        /// <summary>Puts a result's download links in the box.</summary>
+        internal async Task UseAsync(FeedItem item)
+        {
+            if (item.FindFiles == null)
+            {
+                AddToLinks(item.Link);
+                return;
+            }
+            try
+            {
+                SendNotice = "Looking up the files...";
+                var files = await item.FindFiles();
+                SendNotice = files.Count == 0 ? "That item has no files to download. Press Open to look at its page." : "";
+                foreach (var file in files) { AddToLinks(file); }
+            }
+            catch (Exception ex)
+            {
+                SendNotice = "Couldn't look up the files: " + (ex is TaskCanceledException ? "timed out" : ex.Message);
+            }
+        }
+
+        private void AddToLinks(string text)
         {
             var current = (Links ?? "").TrimEnd();
             if (current.Split('\r', '\n').Contains(text)) { return; }
