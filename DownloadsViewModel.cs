@@ -256,6 +256,7 @@ namespace JDProgress
         private readonly JDClient client;
         private readonly DispatcherTimer timer = new DispatcherTimer();
         private bool busy;
+        private const string NothingToPause = "Nothing is downloading, so there is nothing to pause.";
         private bool isAdding;
         private int failedRefreshes;
         private string state = ""; // as JDownloader last reported it
@@ -368,12 +369,13 @@ namespace JDProgress
                 else if (state == "RUNNING") { await client.PauseAsync(true); }
                 else { nothingToPause = true; }
             });
-            if (nothingToPause) { Notice = "Nothing is downloading, so there is nothing to pause."; }
+            if (nothingToPause) { Notice = NothingToPause; }
         }
 
         private void SetState(string value)
         {
             state = value ?? "";
+            if (state == "RUNNING" && Notice == NothingToPause) { Notice = ""; }
             OnPropertyChanged(nameof(PauseLabel));
         }
 
