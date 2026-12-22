@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JDownloader Progress for Playnite</title>
+<meta name="description" content="A Playnite extension that shows your JDownloader 2 downloads, controls them, and finds downloads for a game from its right-click menu.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230E1530'/%3E%3Cpath d='M32 13v26M20 28l12 12 12-12M17 50h30' fill='none' stroke='%2354C6FF' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:title" content="JDownloader Progress for Playnite">
+<meta property="og:description" content="See, control and find your JDownloader 2 downloads without leaving Playnite.">
+<meta property="og:url" content="https://gruzzistaken.github.io/playnite-jdownloader-progress/">
+<meta property="og:image" content="https://gruzzistaken.github.io/playnite-jdownloader-progress/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0E1530">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --paper:light-dark(#E9EDF2,#0F1722); --ink:light-dark(#14202F,#E6ECF3); --muted:light-dark(#4A5968,#9AA8B7);
+  --line:light-dark(#C5CED8,#28364A); --link:light-dark(#1F55C4,#7FB2FF);
+  --night:#0E1530; --cyan:#54C6FF; --soft:#B4C1DA;
+  --sans:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:var(--link)}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+
+/* first screen */
+.top{background:radial-gradient(120% 90% at 85% 0,#23366F 0,#131C40 45%,var(--night) 100%);color:#fff}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;padding:18px 0}
+.bar a{color:var(--soft);text-decoration:none;font-weight:500;display:inline-block;padding:6px 0}
+.bar a:hover{color:#fff}
+.bar .brand{color:#fff;font-weight:800}
+.bar nav{display:flex;flex-wrap:wrap;gap:0 22px}
+.hero{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:48px;align-items:center;padding:32px 0 72px}
+h1{font-size:clamp(2.3rem,4.4vw,3.4rem);line-height:1.04;letter-spacing:-.03em;font-weight:800;margin:0 0 18px;text-wrap:balance}
+.lead{font-size:1.13rem;color:var(--soft);margin:0 0 26px}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.btn{padding:12px 22px;border-radius:6px;font-weight:700;text-decoration:none;border:2px solid var(--cyan);color:var(--cyan)}
+.btn.main{background:var(--cyan);color:#08122A}
+.btn:hover{filter:brightness(1.12)}
+.fine{font-size:.93rem;color:var(--soft);margin:0}
+
+/* the demo, drawn like Playnite's default theme */
+.demo{margin:0}
+.app{display:grid;grid-template-columns:46px minmax(0,1fr);height:470px;background:linear-gradient(200deg,#18233F,#0B1122 60%);border:1px solid #38507F;border-radius:8px;overflow:hidden;box-shadow:0 30px 60px -20px #04081a;font-size:15px;line-height:1.4;color:#E8EEF9}
+.app button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.side{border-right:1px solid #22304F;padding-top:12px;display:grid;align-content:start;gap:4px}
+.side button{height:44px;border-left:3px solid transparent;display:grid;place-items:center;padding:0 3px 0 0}
+.side button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan)}
+.side svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.view{position:relative;padding:18px;overflow:auto}
+.games{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.app .game{padding:0;border-radius:4px;overflow:hidden;outline-offset:0;aspect-ratio:3/4.1;position:relative;display:block}
+.game svg{width:100%;height:100%;display:block}
+.game[aria-expanded=true]{box-shadow:0 0 0 3px var(--cyan)}
+.menu{position:absolute;z-index:2;width:210px;background:#1A2645;border:1px solid #3A5385;padding:5px 0;box-shadow:0 14px 30px #04081acc}
+.menu button{display:block;width:100%;text-align:left;padding:9px 16px}
+.menu button:hover:not(:disabled){background:#2C4273}
+.menu button:disabled{color:#8391AE;cursor:default}
+.menu .hot{color:var(--cyan);font-weight:700;border-block:1px solid #33476F}
+.app h3{font-size:21px;font-weight:500;margin:0 0 12px}
+.line{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.field{flex:1 1 150px;border:1px solid #2F5170;padding:8px 10px;background:#0A1022;overflow-wrap:anywhere}
+.app .b{border:1px solid #2F6485;color:var(--cyan);background:#0A1022;padding:8px 12px;min-height:38px}
+.app .b:hover:not(:disabled){background:#17304E}
+.app .b:disabled{color:#6C7C9B;border-color:#2A3856;cursor:default}
+.app .b.hot{background:var(--cyan);color:#08122A;font-weight:700}
+.note{color:#A9B7D2;font-size:14px;margin:9px 0;min-height:20px}
+.res{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:7px 0}
+.res span{display:block;color:#A9B7D2;font-size:13px}
+.box{height:62px;border:1px solid #2F5170;background:#0A1022;padding:8px 10px;margin:4px 0 10px;overflow:auto;font-size:14px;overflow-wrap:anywhere}
+.track{height:7px;background:#0A1022;border:1px solid #2F5170;margin:7px 0}
+.track i{display:block;height:100%;background:#2F9BC9}
+.pk{background:linear-gradient(90deg,#23366F,transparent);padding:10px 12px;margin-top:14px}
+figcaption{font-size:.92rem;color:var(--soft);margin-top:12px}
+
+/* the rest */
+section{padding:60px 0;border-top:1px solid var(--line)}
+section:first-of-type{border:0}
+.cols{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:24px 48px}
+h2{font-size:clamp(1.6rem,3vw,2.2rem);letter-spacing:-.025em;line-height:1.15;margin:0;text-wrap:balance}
+dl{margin:0;display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,3fr)}
+dt,dd{margin:0;padding:18px 0;border-bottom:1px solid var(--line)}
+dt{font-weight:700;padding-right:24px}
+dd{color:var(--muted)}
+dt:first-of-type,dt:first-of-type+dd{padding-top:0}
+code{font:400 .9em var(--mono);background:color-mix(in srgb,var(--ink) 9%,transparent);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:26px;counter-reset:n}
+ol li{counter-increment:n;position:relative;padding-left:50px}
+ol li::before{content:counter(n);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--night);color:var(--cyan);display:grid;place-items:center;font-weight:700}
+ol li>b{display:block;font-size:1.1rem}
+ol span{color:var(--muted)}
+footer{background:var(--night);color:var(--soft);padding:32px 0 48px;font-size:.95rem}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 28px}
+footer a{color:#fff}
+@media(max-width:960px){.hero{grid-template-columns:minmax(0,1fr);gap:36px;padding-bottom:52px}}
+@media(max-width:760px){.cols,dl{grid-template-columns:minmax(0,1fr)}dt{border:0;padding-bottom:0}dd,dt:first-of-type+dd{padding-top:4px}}
+@media(max-width:560px){.games{grid-template-columns:repeat(2,minmax(0,1fr))}.view{padding:14px}.app{height:500px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="top" id="top"><div class="wrap">
+  <header class="bar">
+    <a class="brand" href="#top">JDownloader Progress</a>
+    <nav aria-label="Page">
+      <a href="#features">Features</a>
+      <a href="#setup">Set up</a>
+      <a href="#privacy">Privacy</a>
+      <a href="https://github.com/gruzzistaken/playnite-jdownloader-progress">GitHub</a>
+    </nav>
+  </header>
+  <main class="hero">
+    <div>
+      <h1>Your JDownloader downloads, inside Playnite</h1>
+      <p class="lead">Watch progress, pause and resume, and add links from a tab in Playnite's sidebar. Or right-click a game and look for its download.</p>
+      <div class="acts">
+        <a class="btn main" id="get" href="https://github.com/gruzzistaken/playnite-jdownloader-progress/releases/download/v0.4.0/JDProgress-v0.4.0.pext">Download v0.4.0</a>
+        <a class="btn" href="https://github.com/gruzzistaken/playnite-jdownloader-progress/releases">All releases</a>
+      </div>
+      <p class="fine">Free and open source. An early version for Playnite 10 and JDownloader 2 on Windows.</p>
+    </div>
+    <figure class="demo">
+      <div class="app">
+        <div class="side">
+          <button type="button" id="tab-lib" aria-label="Library"><svg viewBox="0 0 24 24"><path d="M5 4v16M10 4v16M15 5l4 15"/></svg></button>
+          <button type="button" id="tab-jd" aria-label="JDownloader"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
+        </div>
+        <div class="view" id="view"></div>
+      </div>
+      <figcaption>Try it: choose Find download. This is a simulation with made-up games, and nothing is downloaded.</figcaption>
+    </figure>
+  </main>
+</div></div>
+
+<div class="wrap">
+  <section id="features"><div class="cols">
+    <h2>What it does</h2>
+    <dl>
+      <dt>Shows every download</dt>
+      <dd>Each package has a progress bar, speed, time left and file count. Open one to see its files.</dd>
+      <dt>Controls JDownloader</dt>
+      <dd>Start, pause or stop everything, or handle one package: pause it, force it to start, open its folder or remove it from the list. Removing never deletes downloaded files.</dd>
+      <dt>Takes your links</dt>
+      <dd>Paste links into the tab and they go to JDownloader. They can start right away or wait for you.</dd>
+      <dt>Finds a game's download</dt>
+      <dd>Right-click a game and choose <b>Find download</b>. Paste links, search the web in your browser, or use the two searches below. The download is named after the game.</dd>
+      <dt>Searches your RSS feeds</dt>
+      <dd>Add your own feeds in the settings; none are included. Most feeds only list recent posts. If a site has a search feed, put <code>{query}</code> where the game's name goes.</dd>
+      <dt>Searches the Internet Archive</dt>
+      <dd>Finds demos, shareware and freeware, mostly for older games. The rest of the Archive is left out, because it also has uploads of full commercial games.</dd>
+      <dt>Offers updates</dt>
+      <dd>It checks GitHub for a newer version each time Playnite starts. You get a notification, and nothing is installed unless you agree. You can turn this off.</dd>
+    </dl>
+  </div></section>
+
+  <section id="setup"><div class="cols">
+    <h2>Set it up</h2>
+    <ol>
+      <li><b>Install the extension</b><span>Download the <code>.pext</code> file above and double-click it. Playnite installs it and asks to restart.</span></li>
+      <li><b>Let it talk to JDownloader</b><span>In JDownloader, open Settings, then Advanced Settings, and search for <code>RemoteAPI</code>. Turn on <b>Deprecated API</b>. Leave "localhost only" on if JDownloader runs on the same PC.</span></li>
+      <li><b>Open the JDownloader tab</b><span>It's the download arrow in Playnite's sidebar. If it says "not reachable", check that JDownloader is running and that the port in the extension's settings matches (3128 by default).</span></li>
+      <li><b>Add feeds if you want them</b><span>Go to Add-ons, Extensions settings, JDownloader Progress, and enter one feed address per line.</span></li>
+    </ol>
+  </div></section>
+
+  <section id="privacy"><div class="cols">
+    <h2>What it connects to</h2>
+    <dl>
+      <dt>JDownloader</dt>
+      <dd>Directly, over its local API. You don't need a My.JDownloader account.</dd>
+      <dt>GitHub</dt>
+      <dd>To check for a new version when Playnite starts, and to download it if you agree.</dd>
+      <dt>Your feeds</dt>
+      <dd>When you open Find download or press Search feeds. A search feed is sent the game's name.</dd>
+      <dt>Internet Archive and Google</dt>
+      <dd>Only when you press Search Archive or Search web. They are sent the name you search for.</dd>
+    </dl>
+  </div></section>
+</div>
+
+<footer><div class="wrap">
+  <span>MIT license, Copyright 2026 Gruzz. Not affiliated with Playnite or JDownloader.</span>
+  <span>Also by Gruzz: <a href="https://gruzzistaken.github.io/jd-installer-bot/">JD Installer Bot</a></span>
+</div></footer>
+
+<script>
+{
+  const games = [
+    { name: "Star Lagoon", art: '<rect width="90" height="123" fill="#1B2A6B"/><circle cx="62" cy="34" r="17" fill="#FFD98A"/><path d="M0 74q22-16 45 0t45 0v49H0z" fill="#2C7FB8"/><path d="M0 92q22-14 45 0t45 0v31H0z" fill="#17507F"/><path d="M24 78l14-34v34zM41 78V50l12 28zM20 81h38l-7 9H27z" fill="#F4F7FF"/>' },
+    { name: "Moss Keep", art: '<rect width="90" height="123" fill="#CFE3C0"/><path d="M0 84l28-22 30 20 32-16v57H0z" fill="#86B06F"/><path d="M26 98V44h8v7h7v-7h9v7h7v-7h8v54z" fill="#4B5A54"/><path d="M50 98V44h0v7h7v-7h8v54z" fill="#38453F"/><path d="M39 98V82a7 7 0 0 1 14 0v16z" fill="#1E2824"/><path d="M0 98q40-12 90 0v25H0z" fill="#3F6B3B"/>' },
+    { name: "Red Orbit", art: '<rect width="90" height="123" fill="#2A0F2C"/><circle cx="45" cy="60" r="27" fill="#E0503A"/><path d="M45 33a27 27 0 0 1 0 54 38 38 0 0 0 0-54z" fill="#A92F35"/><ellipse cx="45" cy="60" rx="42" ry="9" fill="none" stroke="#FFC58F" stroke-width="3" transform="rotate(-18 45 60)"/><circle cx="14" cy="20" r="1.5" fill="#fff"/><circle cx="74" cy="100" r="1.5" fill="#fff"/><circle cx="70" cy="16" r="1" fill="#fff"/>' },
+    { name: "Tin Racer", art: '<rect width="90" height="123" fill="#F2B33D"/><path d="M0 78h90v45H0z" fill="#4A4F5C"/><path d="M42 82h6v10h-6zM41 98h8v14h-8z" fill="#F6E7B8"/><path d="M12 74q3-14 18-15l8-11h20l9 12q11 2 11 14z" fill="#D8362F"/><path d="M34 59l6-8h7v8zM50 51h6l6 8H50z" fill="#BFE5F5"/><circle cx="28" cy="75" r="8" fill="#1C1F27"/><circle cx="63" cy="75" r="8" fill="#1C1F27"/><circle cx="28" cy="75" r="3" fill="#C9CEDA"/><circle cx="63" cy="75" r="3" fill="#C9CEDA"/>' },
+    { name: "Night Tram", art: '<rect width="90" height="123" fill="#22314F"/><circle cx="68" cy="24" r="10" fill="#F3EFD6"/><path d="M8 46h14v44H8zM26 32h16v58H26zM60 44h20v46H60z" fill="#16213A"/><path d="M16 60h58a5 5 0 0 1 5 5v25H11V65a5 5 0 0 1 5-5z" fill="#D9553F"/><path d="M17 66h12v11H17zM33 66h12v11H33zM49 66h12v11H49zM65 66h9v11h-9z" fill="#FFE39A"/><circle cx="25" cy="92" r="5" fill="#0C1326"/><circle cx="65" cy="92" r="5" fill="#0C1326"/><path d="M0 97h90v3H0z" fill="#7C8AA8"/>' },
+    { name: "Dune Post", art: '<rect width="90" height="123" fill="#F7C98B"/><circle cx="26" cy="30" r="12" fill="#FFF3D2"/><path d="M0 70q26-24 52-6t38-4v63H0z" fill="#DE8F4E"/><path d="M0 94q34-20 90-2v31H0z" fill="#B9652F"/><path d="M58 92V52l13-9 13 9v40z" fill="#7A3E22"/><path d="M71 43l13 9v40H71z" fill="#5E2D18"/><path d="M66 92V78h9v14z" fill="#F7C98B"/>' },
+    { name: "Ice Signal", art: '<rect width="90" height="123" fill="#0F3A55"/><path d="M0 30q28 12 46-2t44 4v14q-26-12-44 2T0 46z" fill="#5BE0B5" opacity=".7"/><path d="M0 100l24-44 16 24 18-34 32 54v23H0z" fill="#D7EEF8"/><path d="M58 46l32 54v23H58z" fill="#9CC9DE"/><path d="M27 100V72h3v28zM20 72h17l-8-10z" fill="#E4573D"/>' },
+    { name: "Paper Fox", art: '<rect width="90" height="123" fill="#F3E9DC"/><path d="M18 34l27 14 27-14-5 38-22 24-22-24z" fill="#E77A34"/><path d="M45 48l27-14-5 38-22 24z" fill="#C95F20"/><path d="M23 72l22 24 22-24-13-2-9 10-9-10z" fill="#FFF9F0"/><circle cx="35" cy="62" r="3" fill="#2B211B"/><circle cx="55" cy="62" r="3" fill="#2B211B"/><path d="M41 90h8l-4 6z" fill="#2B211B"/>' }
+  ];
+  const view = document.getElementById("view");
+  const link = "https://archive.org/download/example-item/DEMO.ZIP";
+  const s = { page: "library", game: 0, menu: true, found: false, used: false, pct: 0, paused: false, added: false };
+  let timer = null;
+
+  const b = (label, act, hot, off) => `<button type="button" class="b${hot ? " hot" : ""}" data-act="${act}"${off ? " disabled" : ""}>${label}</button>`;
+  const pages = {
+    library: () => `<div class="games">${games.map((g, i) =>
+      `<button type="button" class="game" data-act="game:${i}" aria-label="${g.name}" aria-expanded="${s.menu && s.game === i}"><svg viewBox="0 0 90 123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}<rect y="103" width="90" height="20" fill="#0A1022" opacity=".82"/><text x="45" y="117" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="Schibsted Grotesk,sans-serif">${g.name}</text></svg></button>`).join("")}</div>
+      ${s.menu ? `<div class="menu" id="menu"><button type="button" disabled>Play</button><button type="button" disabled>Edit...</button><button type="button" class="hot" data-act="find">Find download</button><button type="button" disabled>Remove</button></div>` : ""}`,
+    find: () => {
+      const name = games[s.game].name;
+      return `<h3>${name}</h3><div class="line"><div class="field">${name}</div>${b("Search feeds", "", 0, 1)}${b("Search Archive", "search", !s.found)}${b("Search web", "", 0, 1)}</div>
+      <p class="note">${s.found ? "1 match. These are demos, shareware and freeware, not full commercial games." : "Pick where to search, or paste a link below."}</p>
+      ${s.found ? `<div class="res"><div>${name} Demo<span>Demo or shareware, 1998 · Internet Archive</span></div>${b("Use link", "use", !s.used, s.used)}</div>` : ""}
+      <div class="note" style="margin-bottom:0">Links to download</div><div class="box">${s.used ? link : ""}</div>
+      <div class="line">${b("Download", "download", s.used, !s.used)}${b("Back", "library")}</div>`;
+    },
+    jd: () => {
+      const done = s.pct >= 100, total = 48, state = !s.added || done ? "IDLE" : s.paused ? "PAUSE" : "RUNNING";
+      return `<h3>JDownloader · ${state}${state === "RUNNING" ? " · 6.4 MB/s" : ""}</h3>
+      <p class="note">${!s.added ? "0 in queue, 0 active, 0 finished" : done ? "0 in queue, 0 active, 1 finished" : "1 in queue, 1 active, 0 finished"}</p>
+      ${s.added ? `<div class="pk">${games[s.game].name}<div class="track"><i style="width:${s.pct}%"></i></div><p class="note" style="margin:0 0 10px">${done ? `Finished · ${total} MB` : `${(total * s.pct / 100).toFixed(1)} MB / ${total} MB`} · 1 file</p>
+      <div class="line">${done ? "" : b(s.paused ? "Resume" : "Pause", "pause")}${b(done ? "Start over" : "Back to library", done ? "reset" : "library", done)}</div></div>`
+      : `<p>Nothing is downloading. Find something from the library first.</p>${b("Go to the library", "library", 1)}`}`;
+    }
+  };
+
+  const draw = () => {
+    const focused = view.contains(document.activeElement) ? document.activeElement.dataset.act : null;
+    view.innerHTML = pages[s.page]();
+    document.getElementById("tab-lib").setAttribute("aria-pressed", s.page !== "jd");
+    document.getElementById("tab-jd").setAttribute("aria-pressed", s.page === "jd");
+    const menu = document.getElementById("menu");
+    if (menu) {
+      const c = view.querySelectorAll(".game")[s.game];
+      menu.style.left = Math.min(c.offsetLeft + c.offsetWidth * .45, view.clientWidth - 222) + "px";
+      menu.style.top = c.offsetTop + c.offsetHeight * .45 + "px";
+    }
+    if (focused) { (view.querySelector(`[data-act="${focused}"]:not(:disabled)`) || view.querySelector(".hot:not(:disabled)") || document.getElementById("tab-lib")).focus({ preventScroll: true }); }
+  };
+  const run = () => {
+    clearInterval(timer);
+    timer = setInterval(() => {
+      if (s.paused) { return; }
+      s.pct = Math.min(100, s.pct + 1.5);
+      if (s.pct >= 100) { clearInterval(timer); }
+      if (s.page === "jd") { draw(); }
+    }, 120);
+  };
+  const clear = () => { clearInterval(timer); Object.assign(s, { found: false, used: false, pct: 0, paused: false, added: false }); };
+  const acts = {
+    library: () => { s.page = "library"; s.menu = false; },
+    game: i => { const same = s.menu && s.game === +i; if (!same && s.game !== +i) { clear(); } s.game = +i; s.menu = !same; },
+    find: () => { s.page = "find"; },
+    search: () => { s.found = true; },
+    use: () => { s.used = true; },
+    download: () => { s.page = "jd"; s.added = true; s.pct = 0; s.paused = false; run(); },
+    pause: () => { s.paused = !s.paused; },
+    reset: () => { clear(); s.page = "library"; s.menu = true; }
+  };
+  const act = value => { const [name, arg] = value.split(":"); if (acts[name]) { acts[name](arg); draw(); } };
+  view.addEventListener("click", e => { const t = e.target.closest("[data-act]"); if (t && !t.disabled) { act(t.dataset.act); } });
+  view.addEventListener("contextmenu", e => { const t = e.target.closest(".game"); if (t) { e.preventDefault(); s.menu = false; act(t.dataset.act); } });
+  document.getElementById("tab-lib").addEventListener("click", () => act("library"));
+  document.getElementById("tab-jd").addEventListener("click", () => { s.page = "jd"; draw(); });
+  addEventListener("resize", draw);
+  draw();
+
+  // Point the button at the newest release, so the page needs no edit for each one. The link above is the fallback.
+  const repo = "gruzzistaken/playnite-jdownloader-progress";
+  fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`).then(r => r.ok ? r.json() : []).then(list => {
+    for (const r of list) {
+      const file = !r.draft && r.assets.find(a => a.name.endsWith(".pext") && a.browser_download_url.startsWith(`https://github.com/${repo}/releases/download/`));
+      if (file) {
+        const get = document.getElementById("get");
+        get.href = file.browser_download_url;
+        get.textContent = "Download " + r.tag_name;
+        break;
+      }
+    }
+  }).catch(() => {});
+}
+</script>
+</body>
+</html>

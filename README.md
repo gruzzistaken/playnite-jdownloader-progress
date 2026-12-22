@@ -9,6 +9,8 @@ It talks to JDownloader's local API, so there's no my.jdownloader.org account or
 
 > Status: untested against a live Playnite/JDownloader setup. Issues and PRs welcome.
 
+Website: https://gruzzistaken.github.io/playnite-jdownloader-progress/
+
 ## Features
 - **Overview:** every package with a progress bar, speed, ETA and file count, plus global Start / Pause / Stop.
 - **Add links:** paste links into the box and press **Add** (or **Paste** to pull from the clipboard).
