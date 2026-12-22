@@ -107,6 +107,15 @@ namespace JDProgress
 
         public async Task<List<FeedItem>> SearchAsync(JsonApi api, string query, int page = 1)
         {
+            var found = await SearchExactAsync(api, query, page).ConfigureAwait(false);
+            // Some APIs care about capitals, so try "Tobu Girl" when "tobu girl" finds nothing.
+            var capitalized = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(query);
+            return found.Count > 0 || capitalized == query ? found
+                : await SearchExactAsync(api, capitalized, page).ConfigureAwait(false);
+        }
+
+        private async Task<List<FeedItem>> SearchExactAsync(JsonApi api, string query, int page)
+        {
             var found = await GetAsync(api, api.Address.Replace(FeedSearch.QueryPlaceholder, Uri.EscapeDataString(query)), page)
                 .ConfigureAwait(false);
             return found.Where(i => FeedSearch.Matches(i.Title, query)).ToList();
