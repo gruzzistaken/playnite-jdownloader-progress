@@ -87,6 +87,15 @@ namespace JDProgress
         }
     }
 
+    /// <summary>One page of an API's answer.</summary>
+    public class ApiPage
+    {
+        /// <summary>The usable results; when searching, only those that match.</summary>
+        public List<FeedItem> Items { get; set; }
+        /// <summary>True if the API itself had nothing on this page, so there are no pages after it either.</summary>
+        public bool IsPastEnd { get; set; }
+    }
+
     /// <summary>Searches the user's own JSON APIs by title. No APIs are built in.</summary>
     public class JsonApiSearch
     {
@@ -106,27 +115,40 @@ namespace JDProgress
             http.MaxResponseContentBufferSize = MaxBytes;
         }
 
-        public async Task<List<FeedItem>> SearchAsync(JsonApi api, string query, int page = 1)
+        /// <summary>The first page's matches.</summary>
+        public async Task<List<FeedItem>> SearchAsync(JsonApi api, string query)
+        {
+            return (await SearchPageAsync(api, query, 1).ConfigureAwait(false)).Items;
+        }
+
+        public async Task<ApiPage> SearchPageAsync(JsonApi api, string query, int page)
         {
             var found = await SearchExactAsync(api, query, page).ConfigureAwait(false);
             // Some APIs care about capitals, so try "Tobu Girl" when "tobu girl" finds nothing.
             var capitalized = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(query);
-            return found.Count > 0 || capitalized == query ? found
-                : await SearchExactAsync(api, capitalized, page).ConfigureAwait(false);
+            if (found.Items.Count > 0 || capitalized == query) { return found; }
+            var retried = await SearchExactAsync(api, capitalized, page).ConfigureAwait(false);
+            retried.IsPastEnd = retried.IsPastEnd && found.IsPastEnd;
+            return retried;
         }
 
-        private async Task<List<FeedItem>> SearchExactAsync(JsonApi api, string query, int page)
+        private async Task<ApiPage> SearchExactAsync(JsonApi api, string query, int page)
         {
             var found = await GetAsync(api, api.Address.Replace(FeedSearch.QueryPlaceholder, Uri.EscapeDataString(query)), page)
                 .ConfigureAwait(false);
-            return found.Where(i => FeedSearch.Matches(i.Title, query)).ToList();
+            return new ApiPage
+            {
+                Items = found.Where(i => FeedSearch.Matches(i.Title, query)).ToList(),
+                IsPastEnd = found.Count == 0
+            };
         }
 
         /// <summary>Everything the API lists without a search, or null if it can't do that.</summary>
-        public async Task<List<FeedItem>> BrowseAsync(JsonApi api, int page = 1)
+        public async Task<ApiPage> BrowsePageAsync(JsonApi api, int page)
         {
-            return api.BrowseAddress == null ? null
-                : await GetAsync(api, api.BrowseAddress.Replace(FeedSearch.QueryPlaceholder, ""), page).ConfigureAwait(false);
+            if (api.BrowseAddress == null) { return null; }
+            var found = await GetAsync(api, api.BrowseAddress.Replace(FeedSearch.QueryPlaceholder, ""), page).ConfigureAwait(false);
+            return new ApiPage { Items = found, IsPastEnd = found.Count == 0 };
         }
 
         private async Task<List<FeedItem>> GetAsync(JsonApi api, string address, int page)

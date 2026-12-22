@@ -407,6 +407,10 @@ namespace JDProgress
                     : "JDownloader found nothing it can download there. Check its LinkGrabber.";
                 await RefreshAsync();
             }
+            catch (LinksNotStartedException ex)
+            {
+                AddNotice = ex.Message;
+            }
             catch (Exception ex)
             {
                 AddNotice = "Couldn't add links: " + ex.Message;

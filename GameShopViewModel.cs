@@ -154,29 +154,33 @@ namespace JDProgress
             var fetches = current.Where(s => s.Waiting.Count == 0 && !s.Finished).Select(s => new
             {
                 Shelf = s,
-                Task = text.Length > 0 ? search.SearchAsync(s.Api, text, s.NextPage) : search.BrowseAsync(s.Api, s.NextPage)
+                Task = text.Length > 0 ? search.SearchPageAsync(s.Api, text, s.NextPage) : search.BrowsePageAsync(s.Api, s.NextPage)
             }).ToList();
             foreach (var fetch in fetches)
             {
-                List<FeedItem> items = null;
+                ApiPage page = null;
+                var failed = false;
                 try
                 {
-                    items = await fetch.Task;
-                    if (items == null) { needsSearch++; }
+                    page = await fetch.Task;
+                    if (page == null) { needsSearch++; }
                 }
                 catch (Exception ex)
                 {
+                    failed = true;
                     problems.Add("Couldn't read " + NameOf(fetch.Shelf.Api) + ": " +
                                  (ex is TaskCanceledException ? "timed out" : ex.Message));
                 }
                 // A newer search has replaced this one.
                 if (load != loadNumber) { continue; }
-                if (items != null)
+                // Leave the shelf as it was, so that "Show more" tries the same page again.
+                if (failed) { continue; }
+                if (page != null)
                 {
-                    foreach (var item in items) { fetch.Shelf.Waiting.Enqueue(item); }
+                    foreach (var item in page.Items) { fetch.Shelf.Waiting.Enqueue(item); }
                 }
                 fetch.Shelf.NextPage++;
-                fetch.Shelf.Finished = items == null || items.Count == 0 || !fetch.Shelf.Api.HasPages(text.Length > 0);
+                fetch.Shelf.Finished = page == null || page.IsPastEnd || !fetch.Shelf.Api.HasPages(text.Length > 0);
             }
             if (load != loadNumber) { return; }
 
@@ -195,6 +199,7 @@ namespace JDProgress
 
             HasMore = current.Any(s => s.Waiting.Count > 0 || !s.Finished);
             var summary = Games.Count > 0 ? Games.Count + (Games.Count == 1 ? " game" : " games") + (HasMore ? " so far" : "")
+                : HasMore ? "Nothing yet. Press Show more to keep looking."
                 : text.Length > 0 ? "No game by that name."
                 : needsSearch > 0 ? "Type a name to search for. These APIs can't list all their games."
                 : "No games found.";
@@ -215,6 +220,11 @@ namespace JDProgress
                     ? "Downloading " + item.Title + ". See the JDownloader tab for progress."
                     : "JDownloader found nothing it can download for " + item.Title + ".";
                 game.ButtonText = started > 0 ? "Started" : "Download";
+            }
+            catch (LinksNotStartedException ex)
+            {
+                Notice = item.Title + ": " + ex.Message;
+                game.ButtonText = "Sent"; // Sending it again would add it twice.
             }
             catch (Exception ex)
             {

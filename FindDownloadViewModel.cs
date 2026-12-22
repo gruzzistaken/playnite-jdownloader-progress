@@ -41,7 +41,7 @@ namespace JDProgress
         private string query;
         private string links = "";
         private bool autoStart = true;
-        private bool isSearching;
+        private int searchNumber; // A new search replaces the one before it, which then leaves the page alone.
         private bool isSending;
         private string searchNotice = "";
         private string sendNotice = "";
@@ -87,7 +87,7 @@ namespace JDProgress
 
         private async Task SearchFeedsAsync()
         {
-            if (isSearching) { return; }
+            var number = ++searchNumber;
             var text = (Query ?? "").Trim();
             var urls = FeedSearch.ParseFeedList(settings.Settings.FeedUrls);
             var apiLines = FeedSearch.ParseFeedList(settings.Settings.JsonApis);
@@ -104,7 +104,6 @@ namespace JDProgress
                 return;
             }
 
-            isSearching = true;
             SearchNotice = "Searching " + count + (count == 1 ? " source..." : " sources...");
             try
             {
@@ -127,6 +126,7 @@ namespace JDProgress
                     }
                 }
 
+                if (number != searchNumber) { return; }
                 var unique = found.GroupBy(i => i.Link).Select(g => g.First())
                     .OrderByDescending(i => i.Published ?? DateTimeOffset.MinValue).ToList();
                 foreach (var item in unique) { Results.Add(new FeedResultVM(item, this)); }
@@ -138,17 +138,13 @@ namespace JDProgress
             }
             catch (Exception ex)
             {
-                SearchNotice = "Search failed: " + ex.Message;
-            }
-            finally
-            {
-                isSearching = false;
+                if (number == searchNumber) { SearchNotice = "Search failed: " + ex.Message; }
             }
         }
 
         private async Task SearchArchiveAsync()
         {
-            if (isSearching) { return; }
+            var number = ++searchNumber;
             var text = (Query ?? "").Trim();
             Results.Clear();
             if (text.Length == 0)
@@ -157,11 +153,11 @@ namespace JDProgress
                 return;
             }
 
-            isSearching = true;
             SearchNotice = "Searching the Internet Archive...";
             try
             {
                 var found = await archive.SearchAsync(text);
+                if (number != searchNumber) { return; }
                 foreach (var item in found) { Results.Add(new FeedResultVM(item, this)); }
                 SearchNotice = found.Count == 0
                     ? "The Internet Archive has no demo or shareware by that name. It mostly has older games; a shorter name may find more."
@@ -169,11 +165,8 @@ namespace JDProgress
             }
             catch (Exception ex)
             {
+                if (number != searchNumber) { return; }
                 SearchNotice = "Couldn't search the Internet Archive: " + (ex is TaskCanceledException ? "timed out" : ex.Message);
-            }
-            finally
-            {
-                isSearching = false;
             }
         }
 
@@ -276,6 +269,10 @@ namespace JDProgress
                 SendNotice = started > 0
                     ? "Downloading " + started + (started == 1 ? " file." : " files.") + " See the JDownloader tab for progress."
                     : "JDownloader found nothing it can download there. Check its LinkGrabber, or open the page and copy the download link itself.";
+            }
+            catch (LinksNotStartedException ex)
+            {
+                SendNotice = ex.Message;
             }
             catch (Exception ex)
             {
