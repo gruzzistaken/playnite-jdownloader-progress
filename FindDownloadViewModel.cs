@@ -1,0 +1,228 @@
+using Playnite.SDK;
+using System;
+using System.Collections.Generic; // Playnite's ObservableObject lives in this namespace
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace JDProgress
+{
+    /// <summary>One feed entry in the search results.</summary>
+    public class FeedResultVM
+    {
+        public string Title { get; private set; }
+        public string Detail { get; private set; }
+        public RelayCommand UseCommand { get; private set; }
+        public RelayCommand OpenCommand { get; private set; }
+
+        public FeedResultVM(FeedItem item, FindDownloadViewModel owner)
+        {
+            Title = item.Title;
+            var parts = new List<string>();
+            parts.Add(item.IsFile ? "File" : "Web page");
+            parts.Add(item.Source);
+            if (item.Published.HasValue) { parts.Add(item.Published.Value.LocalDateTime.ToShortDateString()); }
+            parts.Add(new Uri(item.Link).Host);
+            Detail = string.Join("  ·  ", parts);
+
+            UseCommand = new RelayCommand(() => owner.AddToLinks(item.Link));
+            OpenCommand = new RelayCommand(() => owner.OpenInBrowser(item.Link));
+        }
+    }
+
+    /// <summary>The "Find download" window for one game: collect links, then send them to JDownloader.</summary>
+    public class FindDownloadViewModel : ObservableObject
+    {
+        private readonly JDSettingsViewModel settings;
+        private readonly JDClient client;
+        private readonly FeedSearch feeds;
+        private string query;
+        private string links = "";
+        private bool autoStart = true;
+        private bool isSearching;
+        private bool isSending;
+        private string searchNotice = "";
+        private string sendNotice = "";
+
+        public string GameName { get; private set; }
+        public ObservableCollection<FeedResultVM> Results { get; private set; }
+
+        public string Query { get { return query; } set { SetValue(ref query, value); } }
+        public string Links { get { return links; } set { SetValue(ref links, value); } }
+        public bool AutoStart { get { return autoStart; } set { SetValue(ref autoStart, value); } }
+        public string SearchNotice { get { return searchNotice; } set { SetValue(ref searchNotice, value); } }
+        public string SendNotice { get { return sendNotice; } set { SetValue(ref sendNotice, value); } }
+
+        public RelayCommand SearchFeedsCommand { get; private set; }
+        public RelayCommand SearchWebCommand { get; private set; }
+        public RelayCommand PasteCommand { get; private set; }
+        public RelayCommand SendCommand { get; private set; }
+
+        public FindDownloadViewModel(string gameName, JDSettingsViewModel settings, JDClient client, FeedSearch feeds)
+        {
+            this.settings = settings;
+            this.client = client;
+            this.feeds = feeds;
+            GameName = gameName;
+            query = gameName;
+            Results = new ObservableCollection<FeedResultVM>();
+
+            SearchFeedsCommand = new RelayCommand(async () => await SearchFeedsAsync());
+            SearchWebCommand = new RelayCommand(() => SearchWeb());
+            PasteCommand = new RelayCommand(() => Paste());
+            SendCommand = new RelayCommand(async () => await SendAsync());
+        }
+
+        /// <summary>Called when the window opens. Searches straight away if there is anything to search.</summary>
+        public void Start()
+        {
+            var ignored = SearchFeedsAsync();
+        }
+
+        private async Task SearchFeedsAsync()
+        {
+            if (isSearching) { return; }
+            var text = (Query ?? "").Trim();
+            var urls = FeedSearch.ParseFeedList(settings.Settings.FeedUrls);
+            Results.Clear();
+            if (urls.Count == 0)
+            {
+                SearchNotice = "No RSS feeds yet. Add your own under Add-ons > Extensions settings > JDownloader Progress.";
+                return;
+            }
+            if (text.Length == 0)
+            {
+                SearchNotice = "Type a name to search for.";
+                return;
+            }
+
+            isSearching = true;
+            SearchNotice = "Searching " + urls.Count + (urls.Count == 1 ? " feed..." : " feeds...");
+            try
+            {
+                // One broken feed must not hide the results of the others.
+                var problems = new List<string>();
+                var found = new List<FeedItem>();
+                var searches = urls.Select(u => new { Url = u, Task = feeds.SearchAsync(u, text) }).ToList();
+                foreach (var s in searches)
+                {
+                    try
+                    {
+                        found.AddRange(await s.Task);
+                    }
+                    catch (Exception ex)
+                    {
+                        var reason = ex is TaskCanceledException ? "timed out" : ex.Message;
+                        problems.Add("Couldn't read " + new Uri(s.Url).Host + ": " + reason);
+                    }
+                }
+
+                var unique = found.GroupBy(i => i.Link).Select(g => g.First())
+                    .OrderByDescending(i => i.Published ?? DateTimeOffset.MinValue).ToList();
+                foreach (var item in unique) { Results.Add(new FeedResultVM(item, this)); }
+
+                var summary = unique.Count == 0
+                    ? "Nothing in your feeds matches. Most feeds only list recent posts."
+                    : unique.Count + (unique.Count == 1 ? " match" : " matches");
+                SearchNotice = string.Join(Environment.NewLine, new[] { summary }.Concat(problems));
+            }
+            catch (Exception ex)
+            {
+                SearchNotice = "Search failed: " + ex.Message;
+            }
+            finally
+            {
+                isSearching = false;
+            }
+        }
+
+        private void SearchWeb()
+        {
+            var text = (Query ?? "").Trim();
+            if (text.Length == 0)
+            {
+                SearchNotice = "Type a name to search for.";
+                return;
+            }
+            OpenInBrowser("https://www.google.com/search?q=" + Uri.EscapeDataString(text + " download"));
+        }
+
+        internal void OpenInBrowser(string url)
+        {
+            // Starting a non-web address could run a local program, and feed links are untrusted.
+            if (!FeedSearch.IsWebAddress(url)) { return; }
+            try
+            {
+                System.Diagnostics.Process.Start(url);
+            }
+            catch (Exception ex)
+            {
+                SearchNotice = "Couldn't open the browser: " + ex.Message;
+            }
+        }
+
+        internal void AddToLinks(string text)
+        {
+            var current = (Links ?? "").TrimEnd();
+            if (current.Split('\r', '\n').Contains(text)) { return; }
+            Links = current.Length == 0 ? text : current + Environment.NewLine + text;
+            SendNotice = "";
+        }
+
+        private void Paste()
+        {
+            try
+            {
+                var text = System.Windows.Clipboard.GetText();
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    SendNotice = "The clipboard has no text.";
+                    return;
+                }
+                AddToLinks(text.Trim());
+            }
+            catch (Exception ex)
+            {
+                SendNotice = "Couldn't read the clipboard: " + ex.Message;
+            }
+        }
+
+        private async Task SendAsync()
+        {
+            if (isSending) { return; }
+            var text = (Links ?? "").Trim();
+            if (text.Length == 0)
+            {
+                SendNotice = "Paste a link, or pick one from the results, first.";
+                return;
+            }
+
+            isSending = true;
+            try
+            {
+                SendNotice = "Sending to JDownloader...";
+                var job = await client.AddLinksAsJobAsync(text, GameName);
+                Links = "";
+                if (!AutoStart)
+                {
+                    SendNotice = "Sent to JDownloader's LinkGrabber (not started).";
+                    return;
+                }
+
+                SendNotice = "Sent. Waiting for JDownloader to check the links...";
+                var started = await client.StartJobAsync(job, TimeSpan.FromMinutes(2));
+                SendNotice = started > 0
+                    ? "Downloading " + started + (started == 1 ? " file." : " files.") + " See the JDownloader tab for progress."
+                    : "JDownloader found nothing it can download there. Check its LinkGrabber, or open the page and copy the download link itself.";
+            }
+            catch (Exception ex)
+            {
+                SendNotice = "Couldn't send to JDownloader: " + ex.Message;
+            }
+            finally
+            {
+                isSending = false;
+            }
+        }
+    }
+}

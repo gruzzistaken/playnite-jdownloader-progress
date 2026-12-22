@@ -2,6 +2,7 @@ using Playnite.SDK.Data;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
@@ -38,6 +39,19 @@ namespace JDProgress
         public bool skipped { get; set; }
         public string status { get; set; }
         public string host { get; set; }
+    }
+
+    /// <summary>A link in the LinkGrabber, before it is moved to the download list.</summary>
+    public class JDCrawledLink
+    {
+        public long uuid { get; set; }
+        public string name { get; set; }
+        public string availability { get; set; }
+    }
+
+    public class JDJob
+    {
+        public long id { get; set; }
     }
 
     public class Envelope<T>
@@ -139,6 +153,57 @@ namespace JDProgress
         public Task AddLinksAsync(string links, bool autostart)
         {
             return CommandAsync("/linkgrabberv2/addLinks", new { autostart = autostart, links = links });
+        }
+
+        /// <summary>
+        /// Adds links to the LinkGrabber without starting them, grouped in one package, and returns the
+        /// job id that identifies them.
+        /// </summary>
+        public async Task<long> AddLinksAsJobAsync(string links, string packageName)
+        {
+            var job = await CallAsync<JDJob>("/linkgrabberv2/addLinks", new
+            {
+                assignJobID = true,
+                autostart = false,
+                links = links,
+                packageName = packageName
+            }).ConfigureAwait(false);
+            if (job == null) { throw new InvalidOperationException("JDownloader didn't confirm the links."); }
+            return job.id;
+        }
+
+        /// <summary>
+        /// Waits until JDownloader has checked a job's links, then moves the usable ones to the download list
+        /// and starts downloading. Returns how many were started. This is done here because JDownloader's own
+        /// autostart option was seen leaving links in the LinkGrabber.
+        /// </summary>
+        public async Task<int> StartJobAsync(long jobId, TimeSpan timeout)
+        {
+            var deadline = DateTime.UtcNow + timeout;
+            var usable = new List<long>();
+            var lastCount = -1;
+            while (DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(2000).ConfigureAwait(false);
+                var found = await CallAsync<List<JDCrawledLink>>("/linkgrabberv2/queryLinks", new
+                {
+                    jobUUIDs = new[] { jobId },
+                    availability = true,
+                    maxResults = -1,
+                    startAt = 0
+                }).ConfigureAwait(false) ?? new List<JDCrawledLink>();
+                var collecting = await CallAsync<bool>("/linkgrabberv2/isCollecting").ConfigureAwait(false);
+
+                usable = found.Where(l => l.availability != "OFFLINE").Select(l => l.uuid).ToList();
+                // Links can keep arriving, so wait for two equal counts with the crawler idle.
+                if (!collecting && found.Count == lastCount) { break; }
+                lastCount = found.Count;
+            }
+            if (usable.Count == 0) { return 0; }
+
+            await CommandAsync("/linkgrabberv2/moveToDownloadlist", usable, new long[0]).ConfigureAwait(false);
+            await StartAsync().ConfigureAwait(false);
+            return usable.Count;
         }
 
         // ---- plumbing -----------------------------------------------------------------

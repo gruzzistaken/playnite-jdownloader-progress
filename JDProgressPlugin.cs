@@ -2,6 +2,7 @@ using Playnite.SDK;
 using Playnite.SDK.Plugins;
 using System;
 using System.Collections.Generic;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
@@ -11,6 +12,7 @@ namespace JDProgress
     {
         private readonly JDSettingsViewModel settingsVm;
         private readonly JDClient client;
+        private readonly FeedSearch feeds = new FeedSearch();
         private DownloadsView view;
 
         public override Guid Id { get; } = Guid.Parse("7f3c1a6e-5b2d-4e8a-9c41-2d7e0a9b6f13");
@@ -45,6 +47,31 @@ namespace JDProgress
                     if (view != null) { view.Stop(); }
                 }
             };
+        }
+
+        public override IEnumerable<GameMenuItem> GetGameMenuItems(GetGameMenuItemsArgs args)
+        {
+            // The window is about one game, so leave the item out when several are selected.
+            if (args.Games.Count != 1) { yield break; }
+            yield return new GameMenuItem
+            {
+                Description = "Find download",
+                Action = a => ShowFindDownload(a.Games[0].Name)
+            };
+        }
+
+        private void ShowFindDownload(string gameName)
+        {
+            var vm = new FindDownloadViewModel(gameName, settingsVm, client, feeds);
+            var window = PlayniteApi.Dialogs.CreateWindow(new WindowCreationOptions { ShowMinimizeButton = false });
+            window.Title = "Find download";
+            window.Width = 760;
+            window.Height = 620;
+            window.Content = new FindDownloadView { DataContext = vm };
+            window.Owner = PlayniteApi.Dialogs.GetCurrentAppWindow();
+            window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            window.Show();
+            vm.Start();
         }
 
         public override ISettings GetSettings(bool firstRunSettings)

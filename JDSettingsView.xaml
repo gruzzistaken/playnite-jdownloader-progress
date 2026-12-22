@@ -12,6 +12,13 @@
         <TextBlock Text="Refresh interval (seconds)" />
         <TextBox Text="{Binding Settings.PollSeconds, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,12" />
 
+        <TextBlock Text="RSS feeds for 'Find download' (one address per line)" />
+        <TextBox Text="{Binding Settings.FeedUrls, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,4"
+                 AcceptsReturn="True" MinHeight="80" MaxHeight="160"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+        <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,12"
+                   Text="Most feeds only list recent posts. If a site has a search feed, put {query} where the game's name goes to search the whole site." />
+
         <TextBlock TextWrapping="Wrap" Opacity="0.7"
                    Text="In JDownloader: Settings > Advanced Settings > search 'RemoteAPI' and enable 'Deprecated API'. Leave 'localhost only' on if JDownloader runs on this PC." />
     </StackPanel>

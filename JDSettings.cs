@@ -9,10 +9,14 @@ namespace JDProgress
         private string host = "127.0.0.1";
         private int port = 3128;
         private int pollSeconds = 2;
+        private string feedUrls = "";
 
         public string Host { get { return host; } set { SetValue(ref host, value); } }
         public int Port { get { return port; } set { SetValue(ref port, value); } }
         public int PollSeconds { get { return pollSeconds; } set { SetValue(ref pollSeconds, value); } }
+
+        /// <summary>The user's own RSS/Atom feeds, one address per line.</summary>
+        public string FeedUrls { get { return feedUrls; } set { SetValue(ref feedUrls, value); } }
 
         [DontSerialize]
         public string BaseUrl { get { return "http://" + Host + ":" + Port; } }
@@ -42,6 +46,7 @@ namespace JDProgress
             Settings.Host = backup.Host;
             Settings.Port = backup.Port;
             Settings.PollSeconds = backup.PollSeconds;
+            Settings.FeedUrls = backup.FeedUrls;
         }
 
         public void EndEdit()
@@ -55,6 +60,13 @@ namespace JDProgress
             if (string.IsNullOrWhiteSpace(Settings.Host)) { errors.Add("Host can't be empty."); }
             if (Settings.Port < 1 || Settings.Port > 65535) { errors.Add("Port must be between 1 and 65535."); }
             if (Settings.PollSeconds < 1 || Settings.PollSeconds > 60) { errors.Add("Refresh interval must be 1-60 seconds."); }
+            foreach (var feed in FeedSearch.ParseFeedList(Settings.FeedUrls))
+            {
+                if (!FeedSearch.IsWebAddress(feed.Replace(FeedSearch.QueryPlaceholder, "x")))
+                {
+                    errors.Add("Not a web address: " + feed);
+                }
+            }
             return errors.Count == 0;
         }
     }
