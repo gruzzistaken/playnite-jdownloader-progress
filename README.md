@@ -20,7 +20,8 @@ Website: https://gruzzistaken.github.io/playnite-jdownloader-progress/
   after the game. No feeds are included: add yours in the extension's settings, one per line. Most feeds only list
   recent posts; if a site offers a search feed, put `{query}` in its address where the game's name goes.
 - **Game shop:** a page in Playnite's sidebar with the games your JSON APIs list. Browse or search them, and press
-  **Download** to send one to JDownloader. Click a game to see its description and version. It starts empty: press **Add APIs** to choose where its games come from.
+  **Download** to send one to JDownloader. Click a game to see its description, version and files, and untick the files you
+  don't want before anything goes to JDownloader. It starts empty: press **Add APIs** to choose where its games come from.
 - **JSON APIs:** Find download can also search JSON APIs. None are on by default. In the settings, press
   **Browse APIs** to pick from a list of ready-made ones, or write your own, one per line. **Search feeds** searches
   them together with your feeds. See [JSON APIs](#json-apis) below.
@@ -66,6 +67,7 @@ Each line is an address with `{query}` where the game's name goes, then any of t
 |---|---|---|
 | `title=name` | Field with the result's title | `title`, then `name` |
 | `link=files.url` | Field with the link, or a pattern (see below) | `download_url`, then `link`, then `url` |
+| `file=files.label` | Field with the names of the files behind the links, for the game shop's list of files | For `files.url`, `files.name`; otherwise the end of each link |
 | `list=data.results` | Where the list of results is | The first list whose entries have a title and a link |
 | `image=art.cover` | Field or pattern with the cover's address, for the game shop. Tall and wide covers both fit | `image`, then `cover`, `cover_url`, `thumbnail` |
 | `description=about.text` | Field with the game's description, for the game shop | `description`, then `summary` |

@@ -7,10 +7,50 @@ using System.Threading.Tasks;
 
 namespace JDProgress
 {
+    /// <summary>One of a game's files in the details panel.</summary>
+    public class ShopFileVM : ObservableObject
+    {
+        private readonly Action changed;
+        private bool isWanted = true;
+        private bool isSent;
+
+        public string Name { get; private set; }
+        public string Link { get; private set; }
+        public bool IsWanted
+        {
+            get { return isWanted; }
+            set
+            {
+                if (isWanted == value) { return; }
+                SetValue(ref isWanted, value);
+                changed();
+            }
+        }
+        /// <summary>JDownloader has this file already, so it can't be left out here any more.</summary>
+        public bool IsSent
+        {
+            get { return isSent; }
+            set
+            {
+                SetValue(ref isSent, value);
+                OnPropertyChanged(nameof(CanChoose));
+            }
+        }
+        public bool CanChoose { get { return !isSent; } }
+
+        public ShopFileVM(FileLink file, Action changed)
+        {
+            this.changed = changed;
+            Name = file.Name;
+            Link = file.Link;
+        }
+    }
+
     /// <summary>One game in the shop.</summary>
     public class ShopGameVM : ObservableObject
     {
         private string buttonText = "Download";
+        private string filesSummary;
 
         public string Title { get; private set; }
         public string Source { get; private set; }
@@ -22,6 +62,13 @@ namespace JDProgress
         public string Version { get; private set; }
         public RelayCommand DownloadCommand { get; private set; }
         public RelayCommand SelectCommand { get; private set; }
+        public RelayCommand AllFilesCommand { get; private set; }
+        public RelayCommand NoFilesCommand { get; private set; }
+
+        public List<ShopFileVM> Files { get; private set; }
+        public bool HasSeveralFiles { get { return Files.Count > 1; } }
+        public bool HasOneFile { get { return Files.Count == 1; } }
+        public string FilesSummary { get { return filesSummary; } set { SetValue(ref filesSummary, value); } }
 
         public ShopGameVM(FeedItem item, GameShopViewModel owner)
         {
@@ -30,8 +77,27 @@ namespace JDProgress
             Image = item.Image == null ? null : new Uri(item.Image);
             Description = item.Description ?? "This API doesn't give a description.";
             Version = item.Version == null ? null : "Version " + item.Version;
+            Files = (item.Files ?? new List<FileLink> { new FileLink { Name = item.Title, Link = item.Link } })
+                .Select(f => new ShopFileVM(f, FilesChanged)).ToList();
+            FilesChanged();
+            AllFilesCommand = new RelayCommand(() => SetAll(true));
+            NoFilesCommand = new RelayCommand(() => SetAll(false));
             SelectCommand = new RelayCommand(() => owner.SelectedGame = this);
-            DownloadCommand = new RelayCommand(async () => await owner.DownloadAsync(this, item));
+            DownloadCommand = new RelayCommand(async () => await owner.DownloadAsync(this));
+        }
+
+        private void SetAll(bool wanted)
+        {
+            foreach (var file in Files.Where(f => f.CanChoose)) { file.IsWanted = wanted; }
+        }
+
+        private void FilesChanged()
+        {
+            FilesSummary = Files.Count(f => f.IsWanted) + " of " + Files.Count + " files";
+            // Files that were left out the first time can still be downloaded after the others.
+            var more = Files.Any(f => f.IsWanted && !f.IsSent);
+            if (more && (ButtonText == "Started" || ButtonText == "Sent")) { ButtonText = "Download"; }
+            else if (!more && ButtonText == "Download" && Files.Any(f => f.IsSent)) { ButtonText = "Started"; }
         }
     }
 
@@ -221,29 +287,50 @@ namespace JDProgress
             Notice = string.Join(Environment.NewLine, new[] { summary }.Concat(problems));
         }
 
-        internal async Task DownloadAsync(ShopGameVM game, FeedItem item)
+        private static void MarkSent(List<ShopFileVM> files)
+        {
+            foreach (var file in files) { file.IsSent = true; }
+        }
+
+        /// <summary>For the "Choose files first" box. Doesn't ask again about files that were just ticked in the panel.</summary>
+        private Func<List<JDCrawledLink>, HashSet<long>> FileChooser(ShopGameVM game, int sent)
+        {
+            var ask = Options.FileChooser(game.Title);
+            if (ask == null || !game.HasSeveralFiles) { return ask; }
+            // More files than links means that some link led to several, which the panel couldn't show.
+            return found => found.Count > sent ? ask(found) : new HashSet<long>(found.Select(l => l.uuid));
+        }
+
+        internal async Task DownloadAsync(ShopGameVM game)
         {
             if (game.ButtonText != "Download") { return; }
+            var files = game.Files.Where(f => f.IsWanted && !f.IsSent).ToList();
+            if (files.Count == 0)
+            {
+                Notice = "No files are ticked for " + game.Title + ". Click the game and tick the ones you want.";
+                return;
+            }
             try
             {
                 game.ButtonText = "Sending...";
-                var links = item.FindFiles == null ? new List<string> { item.Link } : await item.FindFiles();
-                var job = await client.AddLinksAsJobAsync(string.Join(Environment.NewLine, links), item.Title);
-                Notice = "Sent " + item.Title + " to JDownloader. It is checking the links...";
-                var started = await client.StartJobAsync(job, TimeSpan.FromMinutes(2), Options.FileChooser(item.Title));
+                var job = await client.AddLinksAsJobAsync(string.Join(Environment.NewLine, files.Select(f => f.Link)), game.Title);
+                Notice = "Sent " + game.Title + " to JDownloader. It is checking the links...";
+                var started = await client.StartJobAsync(job, TimeSpan.FromMinutes(2), FileChooser(game, files.Count));
                 Notice = started > 0
-                    ? "Downloading " + item.Title + ". See the JDownloader tab for progress."
-                    : "JDownloader found nothing it can download for " + item.Title + ".";
+                    ? "Downloading " + game.Title + ". See the JDownloader tab for progress."
+                    : "JDownloader found nothing it can download for " + game.Title + ".";
+                if (started > 0) { MarkSent(files); }
                 game.ButtonText = started > 0 ? "Started" : "Download";
             }
             catch (LinksNotStartedException ex)
             {
-                Notice = item.Title + ": " + ex.Message;
-                game.ButtonText = "Sent"; // Sending it again would add it twice.
+                Notice = game.Title + ": " + ex.Message;
+                MarkSent(files); // Sending them again would add them twice.
+                game.ButtonText = "Sent";
             }
             catch (Exception ex)
             {
-                Notice = "Couldn't send " + item.Title + " to JDownloader: " + ex.Message;
+                Notice = "Couldn't send " + game.Title + " to JDownloader: " + ex.Message;
                 game.ButtonText = "Download";
             }
         }

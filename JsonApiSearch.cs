@@ -30,6 +30,8 @@ namespace JDProgress
         public string ListPath { get; private set; }
         public string[] TitlePaths { get; private set; }
         public string[] LinkPaths { get; private set; }
+        /// <summary>The names of the files behind the links, or null to look for them next to the links.</summary>
+        public string FilePath { get; private set; }
         public List<KeyValuePair<string, string>> Headers { get; private set; }
 
         /// <summary>Whether there may be another page after this one.</summary>
@@ -72,6 +74,7 @@ namespace JDProgress
                 if (name == "list" && value.Length > 0) { api.ListPath = value; }
                 else if (name == "title" && value.Length > 0) { api.TitlePaths = new[] { value }; }
                 else if (name == "link" && value.Length > 0) { api.LinkPaths = new[] { value }; }
+                else if (name == "file" && value.Length > 0) { api.FilePath = value; }
                 else if (name == "image" && value.Length > 0) { api.ImagePaths = new[] { value }; }
                 else if (name == "description" && value.Length > 0) { api.DescriptionPaths = new[] { value }; }
                 else if (name == "version" && value.Length > 0) { api.VersionPaths = new[] { value }; }
@@ -84,7 +87,7 @@ namespace JDProgress
                 else
                 {
                     throw new FormatException("The API " + new Uri(api.Address).Host + " has a part that isn't " +
-                                              "title=..., link=..., list=..., image=..., description=..., version=..., browse=a web address or header=Name: value.");
+                                              "title=..., link=..., file=..., list=..., image=..., description=..., version=..., browse=a web address or header=Name: value.");
                 }
             }
             // An address that doesn't ask for a name lists everything anyway.
@@ -244,8 +247,8 @@ namespace JDProgress
             foreach (var entry in entries)
             {
                 var title = Texts(entry, api.TitlePaths).FirstOrDefault();
-                var links = Links(entry, api).Select(l => FeedSearch.Absolute(l, url))
-                    .Where(l => l != null).Distinct().ToList();
+                var files = Files(entry, api, url);
+                var links = files.Select(f => f.Link).ToList();
                 if (title == null || links.Count == 0) { continue; }
 
                 items.Add(new FeedItem
@@ -254,6 +257,7 @@ namespace JDProgress
                     Link = links[0],
                     Kind = links.Count == 1 ? "Link" : links.Count + " links",
                     FindFiles = links.Count == 1 ? (Func<Task<List<string>>>)null : () => Task.FromResult(links),
+                    Files = files,
                     Source = url.Host,
                     Image = FeedSearch.Absolute(TextsOrFill(entry, api.ImagePaths).FirstOrDefault(), url),
                     Description = PlainText(Texts(entry, api.DescriptionPaths).FirstOrDefault()),
@@ -273,9 +277,36 @@ namespace JDProgress
             return text.Length == 0 ? null : text;
         }
 
-        private static List<string> Links(object entry, JsonApi api)
+        private static List<FileLink> Files(object entry, JsonApi api, Uri url)
         {
-            return TextsOrFill(entry, api.LinkPaths);
+            var links = TextsOrFill(entry, api.LinkPaths);
+            var names = FileNames(entry, api);
+            // With a name missing somewhere, there is no telling which file each name belongs to.
+            if (names.Count != links.Count) { names = null; }
+            return links
+                .Select((l, i) => new { Link = FeedSearch.Absolute(l, url), Name = names == null ? null : names[i] })
+                .Where(f => f.Link != null)
+                .GroupBy(f => f.Link).Select(g => g.First())
+                .Select(f => new FileLink { Link = f.Link, Name = f.Name ?? NameFromLink(f.Link) }).ToList();
+        }
+
+        private static List<string> FileNames(object entry, JsonApi api)
+        {
+            if (api.FilePath != null) { return Texts(entry, new[] { api.FilePath }); }
+            // For "files.url", try "files.name". Without a dot that would be the game's own name.
+            var path = api.LinkPaths[0];
+            var dot = path.LastIndexOf('.');
+            return dot < 0 || path.Contains("{") ? new List<string>() : Texts(entry, new[] { path.Substring(0, dot) + ".name" });
+        }
+
+        /// <summary>The end of the address, which is usually the file's name.</summary>
+        private static string NameFromLink(string link)
+        {
+            var address = new Uri(link);
+            var name = Uri.UnescapeDataString(address.AbsolutePath.TrimEnd('/').Split('/').Last());
+            // "download.php" says nothing without the part that tells which file it is.
+            if (address.Query.Length > 1) { name += Uri.UnescapeDataString(address.Query); }
+            return name.Length > 0 ? name : address.Host;
         }
 
         private static List<string> TextsOrFill(object entry, string[] paths)

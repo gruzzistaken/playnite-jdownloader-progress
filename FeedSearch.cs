@@ -13,6 +13,13 @@ using System.Xml.Linq;
 
 namespace JDProgress
 {
+    /// <summary>A file's link, with a name to show for it.</summary>
+    public class FileLink
+    {
+        public string Name { get; set; }
+        public string Link { get; set; }
+    }
+
     /// <summary>One search result: an entry of an RSS or Atom feed or a JSON API, or an Internet Archive item.</summary>
     public class FeedItem
     {
@@ -22,6 +29,8 @@ namespace JDProgress
         public string Kind { get; set; }
         /// <summary>Looks up the files to download when Link itself is only a page about them; otherwise null.</summary>
         public Func<Task<List<string>>> FindFiles { get; set; }
+        /// <summary>The files to download, if they are known already; otherwise null. Only JSON APIs give them.</summary>
+        public List<FileLink> Files { get; set; }
         public string Source { get; set; }
         /// <summary>A picture's web address, or null. Only JSON APIs give one.</summary>
         public string Image { get; set; }

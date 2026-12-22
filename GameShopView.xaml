@@ -59,6 +59,32 @@
                            TextTrimming="CharacterEllipsis" />
                 <Button DockPanel.Dock="Bottom" Content="{Binding SelectedGame.ButtonText}" Padding="10,6" Margin="0,12,0,0"
                         Command="{Binding SelectedGame.DownloadCommand}" />
+                <!-- What the API lists is known before anything goes to JDownloader. -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0"
+                            Visibility="{Binding SelectedGame.HasSeveralFiles, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                    <DockPanel Margin="0,0,0,8">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="All" Command="{Binding SelectedGame.AllFilesCommand}" Padding="8,2" Margin="0,0,6,0" />
+                            <Button Content="None" Command="{Binding SelectedGame.NoFilesCommand}" Padding="8,2" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding SelectedGame.FilesSummary}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding SelectedGame.Files}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsWanted}" IsEnabled="{Binding CanChoose}" Margin="0,0,8,6"
+                                              Foreground="{DynamicResource TextBrush}" ToolTip="{Binding Link}">
+                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" Opacity="0.7" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0"
+                           Visibility="{Binding SelectedGame.HasOneFile, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
+                           Text="This game has one link. If it holds several files, tick Choose files first to pick them after JDownloader has read it." />
                 <ScrollViewer x:Name="DetailsScroll" VerticalScrollBarVisibility="Auto">
                     <TextBlock Text="{Binding SelectedGame.Description, NotifyOnTargetUpdated=True}" TextWrapping="Wrap"
                                Margin="0,0,8,0" TargetUpdated="DescriptionChanged" />
