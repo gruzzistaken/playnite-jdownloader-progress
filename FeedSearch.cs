@@ -13,7 +13,7 @@ using System.Xml.Linq;
 
 namespace JDProgress
 {
-    /// <summary>One search result: an entry of an RSS or Atom feed, or an Internet Archive item.</summary>
+    /// <summary>One search result: an entry of an RSS or Atom feed or a JSON API, or an Internet Archive item.</summary>
     public class FeedItem
     {
         public string Title { get; set; }
@@ -178,7 +178,7 @@ namespace JDProgress
             return null;
         }
 
-        private static string Absolute(string link, Uri feedUri)
+        internal static string Absolute(string link, Uri feedUri)
         {
             Uri uri;
             if (string.IsNullOrWhiteSpace(link) || !Uri.TryCreate(feedUri, link.Trim(), out uri)) { return null; }

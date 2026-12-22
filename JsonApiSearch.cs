@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+
+namespace JDProgress
+{
+    /// <summary>
+    /// One line of the user's API list: an address, then optional parts separated by " | ", such as
+    /// https://example.com/search?q={query} | title=name | link=files.url | header=X-Api-Key: abc
+    /// </summary>
+    public class JsonApi
+    {
+        public string Address { get; private set; }
+        /// <summary>Where the list of results is, or null to look for it.</summary>
+        public string ListPath { get; private set; }
+        public string[] TitlePaths { get; private set; }
+        public string[] LinkPaths { get; private set; }
+        public List<KeyValuePair<string, string>> Headers { get; private set; }
+
+        public static JsonApi Parse(string line)
+        {
+            // Only a "|" with spaces around it separates, because some API keys contain one.
+            var parts = Regex.Split((line ?? "").Trim(), @"\s+\|\s+");
+            var api = new JsonApi
+            {
+                Address = parts[0],
+                TitlePaths = new[] { "title", "name" },
+                LinkPaths = new[] { "download_url", "link", "url" },
+                Headers = new List<KeyValuePair<string, string>>()
+            };
+            // Messages leave the rest of the line out, since it may hold a key.
+            if (!FeedSearch.IsWebAddress(api.Address.Replace(FeedSearch.QueryPlaceholder, "x")))
+            {
+                throw new FormatException("An API line must start with a web address.");
+            }
+
+            foreach (var part in parts.Skip(1))
+            {
+                var split = part.IndexOf('=');
+                var name = split < 0 ? "" : part.Substring(0, split).Trim().ToLowerInvariant();
+                var value = split < 0 ? "" : part.Substring(split + 1).Trim();
+                var colon = value.IndexOf(':');
+                if (name == "list" && value.Length > 0) { api.ListPath = value; }
+                else if (name == "title" && value.Length > 0) { api.TitlePaths = new[] { value }; }
+                else if (name == "link" && value.Length > 0) { api.LinkPaths = new[] { value }; }
+                else if (name == "header" && colon > 0)
+                {
+                    api.Headers.Add(new KeyValuePair<string, string>(
+                        value.Substring(0, colon).Trim(), value.Substring(colon + 1).Trim()));
+                }
+                else
+                {
+                    throw new FormatException("The API " + new Uri(api.Address).Host + " has a part that isn't " +
+                                              "title=..., link=..., list=... or header=Name: value.");
+                }
+            }
+            return api;
+        }
+    }
+
+    /// <summary>Searches the user's own JSON APIs by title. No APIs are built in.</summary>
+    public class JsonApiSearch
+    {
+        private const int MaxBytes = 10 * 1024 * 1024;
+
+        private readonly HttpClient http;
+
+        public JsonApiSearch()
+        {
+            http = new HttpClient(new HttpClientHandler
+            {
+                AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+                // Following a redirect would hand the user's key to whatever site it leads to.
+                AllowAutoRedirect = false
+            });
+            http.Timeout = TimeSpan.FromSeconds(15);
+            http.MaxResponseContentBufferSize = MaxBytes;
+        }
+
+        public async Task<List<FeedItem>> SearchAsync(JsonApi api, string query)
+        {
+            var url = new Uri(api.Address.Replace(FeedSearch.QueryPlaceholder, Uri.EscapeDataString(query)));
+            using (var request = new HttpRequestMessage(HttpMethod.Get, url))
+            {
+                request.Headers.TryAddWithoutValidation("User-Agent", "JDProgress-Playnite");
+                request.Headers.TryAddWithoutValidation("Accept", "application/json");
+                foreach (var header in api.Headers)
+                {
+                    request.Headers.Remove(header.Key);
+                    if (!request.Headers.TryAddWithoutValidation(header.Key, header.Value))
+                    {
+                        throw new InvalidOperationException("the header " + header.Key + " can't be used");
+                    }
+                }
+                using (var response = await http.SendAsync(request).ConfigureAwait(false))
+                {
+                    var status = (int)response.StatusCode;
+                    if (status >= 300 && status < 400)
+                    {
+                        throw new InvalidOperationException("the API has moved to " + response.Headers.Location +
+                                                            ". Use that address if you trust it");
+                    }
+                    if (status == 401 || status == 403)
+                    {
+                        throw new InvalidOperationException("the API refused access (" + status + "). Check the key");
+                    }
+                    response.EnsureSuccessStatusCode();
+                    var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                    return Parse(Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF'), api, url)
+                        .Where(i => FeedSearch.Matches(i.Title, query)).ToList();
+                }
+            }
+        }
+
+        public static List<FeedItem> Parse(string json, JsonApi api, Uri url)
+        {
+            object root;
+            try
+            {
+                root = new JavaScriptSerializer { MaxJsonLength = MaxBytes }.DeserializeObject(json);
+            }
+            catch (ArgumentException)
+            {
+                throw new InvalidOperationException("the answer isn't JSON");
+            }
+
+            if (api.ListPath != null)
+            {
+                return Items(Values(root, api.ListPath).OfType<Dictionary<string, object>>().ToList(), api, url);
+            }
+
+            // Take the first list whose entries have a title and a link, starting from the outermost.
+            List<Dictionary<string, object>> other = null;
+            var queue = new Queue<object>();
+            queue.Enqueue(root);
+            while (queue.Count > 0)
+            {
+                var node = queue.Dequeue();
+                var fields = node as Dictionary<string, object>;
+                var list = node as object[];
+                if (list != null)
+                {
+                    var entries = list.OfType<Dictionary<string, object>>().ToList();
+                    var items = Items(entries, api, url);
+                    if (items.Count > 0) { return items; }
+                    if (other == null && entries.Count > 0) { other = entries; }
+                }
+                foreach (var child in fields != null ? fields.Values : (IEnumerable<object>)list ?? new object[0])
+                {
+                    queue.Enqueue(child);
+                }
+            }
+
+            if (other != null)
+            {
+                throw new InvalidOperationException("no result has both a title and a web link. Set title= and link= " +
+                    "in the settings. Its fields: " + string.Join(", ", other[0].Keys.Take(15)));
+            }
+            return new List<FeedItem>();
+        }
+
+        private static List<FeedItem> Items(List<Dictionary<string, object>> entries, JsonApi api, Uri url)
+        {
+            var items = new List<FeedItem>();
+            foreach (var entry in entries)
+            {
+                var title = Texts(entry, api.TitlePaths).FirstOrDefault();
+                var links = Texts(entry, api.LinkPaths).Select(l => FeedSearch.Absolute(l, url))
+                    .Where(l => l != null).Distinct().ToList();
+                if (title == null || links.Count == 0) { continue; }
+
+                items.Add(new FeedItem
+                {
+                    Title = WebUtility.HtmlDecode(title),
+                    Link = links[0],
+                    Kind = links.Count == 1 ? "Link" : links.Count + " links",
+                    FindFiles = links.Count == 1 ? (Func<Task<List<string>>>)null : () => Task.FromResult(links),
+                    Source = url.Host
+                });
+            }
+            return items;
+        }
+
+        /// <summary>The text at the first of these paths that has any.</summary>
+        private static List<string> Texts(object node, string[] paths)
+        {
+            return paths
+                .Select(p => Values(node, p)
+                    .Where(v => v != null && !(v is Dictionary<string, object>))
+                    .Select(v => Convert.ToString(v, CultureInfo.InvariantCulture).Trim())
+                    .Where(t => t.Length > 0).ToList())
+                .FirstOrDefault(t => t.Count > 0) ?? new List<string>();
+        }
+
+        /// <summary>Follows a path such as "files.url". A list on the way means every entry in it.</summary>
+        private static IEnumerable<object> Values(object node, string path)
+        {
+            var nodes = Flatten(node);
+            foreach (var name in path.Split('.'))
+            {
+                nodes = nodes.OfType<Dictionary<string, object>>().Where(d => d.ContainsKey(name))
+                    .SelectMany(d => Flatten(d[name]));
+            }
+            return nodes;
+        }
+
+        private static IEnumerable<object> Flatten(object node)
+        {
+            var list = node as object[];
+            return list == null ? new[] { node } : list.SelectMany(Flatten);
+        }
+    }
+}

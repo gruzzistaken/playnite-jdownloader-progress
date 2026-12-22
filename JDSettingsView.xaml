@@ -19,6 +19,17 @@
         <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,12"
                    Text="Most feeds only list recent posts. If a site has a search feed, put {query} where the game's name goes to search the whole site." />
 
+        <TextBlock Text="JSON APIs for 'Find download' (one per line)" />
+        <TextBox Text="{Binding Settings.JsonApis, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,4"
+                 AcceptsReturn="True" MinHeight="80" MaxHeight="160"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+        <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,4"
+                   Text="Put {query} where the game's name goes. If results don't show up, add which fields hold the title and link. If the API needs a key, add it as a header:" />
+        <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,4" FontFamily="Consolas"
+                   Text="https://example.com/search?q={}{query} | title=name | link=files.url | header=X-Api-Key: your key" />
+        <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,12"
+                   Text="Keys are saved as plain text in Playnite's folder on this PC, and are only sent to that API." />
+
         <CheckBox Content="Check GitHub for updates when Playnite starts" IsChecked="{Binding Settings.CheckForUpdates}"
                   Foreground="{DynamicResource TextBrush}" />
         <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,4,0,12"

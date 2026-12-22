@@ -1,5 +1,6 @@
 using Playnite.SDK;
 using Playnite.SDK.Data;
+using System;
 using System.Collections.Generic;
 
 namespace JDProgress
@@ -10,6 +11,7 @@ namespace JDProgress
         private int port = 3128;
         private int pollSeconds = 2;
         private string feedUrls = "";
+        private string jsonApis = "";
         private bool checkForUpdates = true;
 
         public string Host { get { return host; } set { SetValue(ref host, value); } }
@@ -18,6 +20,9 @@ namespace JDProgress
 
         /// <summary>The user's own RSS/Atom feeds, one address per line.</summary>
         public string FeedUrls { get { return feedUrls; } set { SetValue(ref feedUrls, value); } }
+
+        /// <summary>The user's own JSON APIs, one per line. See <see cref="JsonApi"/>.</summary>
+        public string JsonApis { get { return jsonApis; } set { SetValue(ref jsonApis, value); } }
 
         public bool CheckForUpdates { get { return checkForUpdates; } set { SetValue(ref checkForUpdates, value); } }
 
@@ -50,6 +55,7 @@ namespace JDProgress
             Settings.Port = backup.Port;
             Settings.PollSeconds = backup.PollSeconds;
             Settings.FeedUrls = backup.FeedUrls;
+            Settings.JsonApis = backup.JsonApis;
             Settings.CheckForUpdates = backup.CheckForUpdates;
         }
 
@@ -69,6 +75,17 @@ namespace JDProgress
                 if (!FeedSearch.IsWebAddress(feed.Replace(FeedSearch.QueryPlaceholder, "x")))
                 {
                     errors.Add("Not a web address: " + feed);
+                }
+            }
+            foreach (var line in FeedSearch.ParseFeedList(Settings.JsonApis))
+            {
+                try
+                {
+                    JsonApi.Parse(line);
+                }
+                catch (FormatException ex)
+                {
+                    errors.Add(ex.Message);
                 }
             }
             return errors.Count == 0;

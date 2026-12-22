@@ -16,7 +16,7 @@
         <DockPanel Grid.Row="1" Margin="0,14,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
                 <Button Content="Search feeds" Command="{Binding SearchFeedsCommand}" IsDefault="True"
-                        Padding="14,5" Margin="0,0,6,0" ToolTip="Search the RSS feeds from this extension's settings" />
+                        Padding="14,5" Margin="0,0,6,0" ToolTip="Search the RSS feeds and JSON APIs from this extension's settings" />
                 <Button Content="Search Archive" Command="{Binding SearchArchiveCommand}" Padding="14,5" Margin="0,0,6,0"
                         ToolTip="Search the Internet Archive for demos, shareware and freeware" />
                 <Button Content="Search web" Command="{Binding SearchWebCommand}" Padding="14,5"

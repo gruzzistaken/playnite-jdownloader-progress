@@ -36,6 +36,7 @@ namespace JDProgress
         private readonly JDSettingsViewModel settings;
         private readonly JDClient client;
         private readonly FeedSearch feeds;
+        private readonly JsonApiSearch apis = new JsonApiSearch();
         private readonly ArchiveSearch archive;
         private string query;
         private string links = "";
@@ -89,10 +90,12 @@ namespace JDProgress
             if (isSearching) { return; }
             var text = (Query ?? "").Trim();
             var urls = FeedSearch.ParseFeedList(settings.Settings.FeedUrls);
+            var apiLines = FeedSearch.ParseFeedList(settings.Settings.JsonApis);
+            var count = urls.Count + apiLines.Count;
             Results.Clear();
-            if (urls.Count == 0)
+            if (count == 0)
             {
-                SearchNotice = "No RSS feeds yet. Add your own under Add-ons > Extensions settings > JDownloader Progress.";
+                SearchNotice = "No RSS feeds or APIs yet. Add your own under Add-ons > Extensions settings > JDownloader Progress.";
                 return;
             }
             if (text.Length == 0)
@@ -102,13 +105,15 @@ namespace JDProgress
             }
 
             isSearching = true;
-            SearchNotice = "Searching " + urls.Count + (urls.Count == 1 ? " feed..." : " feeds...");
+            SearchNotice = "Searching " + count + (count == 1 ? " source..." : " sources...");
             try
             {
-                // One broken feed must not hide the results of the others.
+                // One broken source must not hide the results of the others.
                 var problems = new List<string>();
                 var found = new List<FeedItem>();
-                var searches = urls.Select(u => new { Url = u, Task = feeds.SearchAsync(u, text) }).ToList();
+                var searches = urls.Select(u => new { Url = u, Task = feeds.SearchAsync(u, text) })
+                    .Concat(apiLines.Select(JsonApi.Parse).Select(a => new { Url = a.Address, Task = apis.SearchAsync(a, text) }))
+                    .ToList();
                 foreach (var s in searches)
                 {
                     try
@@ -127,7 +132,7 @@ namespace JDProgress
                 foreach (var item in unique) { Results.Add(new FeedResultVM(item, this)); }
 
                 var summary = unique.Count == 0
-                    ? "Nothing in your feeds matches. Most feeds only list recent posts."
+                    ? "Nothing in your feeds or APIs matches. Most feeds only list recent posts."
                     : unique.Count + (unique.Count == 1 ? " match" : " matches");
                 SearchNotice = string.Join(Environment.NewLine, new[] { summary }.Concat(problems));
             }
