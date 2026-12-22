@@ -35,11 +35,12 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Width="190" Margin="0,0,14,14" Background="#22808080" CornerRadius="4">
-                                <DockPanel>
-                                    <!-- As tall as the cover needs. The title stands in while it loads, or if there is none. -->
-                                    <Grid DockPanel.Dock="Top" Background="#33000000">
-                                        <Border Height="140">
+                            <Border Margin="0,0,14,14" Background="#22808080" CornerRadius="4">
+                                <StackPanel>
+                                    <!-- All covers are equally tall and as wide as their shape needs, and the card follows.
+                                         The title stands in while the cover loads, or if there is none. -->
+                                    <Grid x:Name="CoverBox" Height="260" MinWidth="150" HorizontalAlignment="Left" Background="#33000000">
+                                        <Border Width="180">
                                             <Border.Style>
                                                 <Style TargetType="Border">
                                                     <Setter Property="Visibility" Value="Collapsed" />
@@ -53,8 +54,8 @@
                                             <TextBlock Text="{Binding Title}" Opacity="0.35" FontSize="16" TextWrapping="Wrap"
                                                        TextAlignment="Center" VerticalAlignment="Center" Margin="10" />
                                         </Border>
-                                        <Image x:Name="Cover" Stretch="Uniform" MaxHeight="380" HorizontalAlignment="Center"
-                                               VerticalAlignment="Top">
+                                        <Image x:Name="Cover" Stretch="Uniform" MaxHeight="260" MaxWidth="560"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <Image.Style>
                                                 <Style TargetType="Image">
                                                     <Style.Triggers>
@@ -69,13 +70,16 @@
                                             </Image.Source>
                                         </Image>
                                     </Grid>
-                                    <StackPanel VerticalAlignment="Bottom" Margin="10,8,10,10">
+                                    <!-- Tied to the cover, or a long title would make the card wider. -->
+                                    <Border Width="{Binding ActualWidth, ElementName=CoverBox}" Padding="10,8,10,10">
+                                    <StackPanel>
                                         <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
                                         <TextBlock Text="{Binding Source}" Opacity="0.7" FontSize="12"
                                                    TextTrimming="CharacterEllipsis" Margin="0,2,0,8" />
                                         <Button Content="{Binding ButtonText}" Command="{Binding DownloadCommand}" Padding="10,4" />
                                     </StackPanel>
-                                </DockPanel>
+                                    </Border>
+                                </StackPanel>
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
