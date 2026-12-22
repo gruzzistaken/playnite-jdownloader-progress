@@ -25,6 +25,43 @@
 
         <TextBlock DockPanel.Dock="Top" Text="{Binding Notice}" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,10" />
 
+        <Border DockPanel.Dock="Right" Width="300" Margin="14,0,0,0" Background="#22808080" CornerRadius="4">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedGame}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <DockPanel Margin="14">
+                <DockPanel DockPanel.Dock="Top">
+                    <Button DockPanel.Dock="Right" Content="Close" Command="{Binding CloseDetailsCommand}" Padding="8,2"
+                            VerticalAlignment="Top" Margin="8,0,0,0" />
+                    <TextBlock Text="{Binding SelectedGame.Title}" FontSize="18" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding SelectedGame.Version}" Margin="0,6,0,0" TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SelectedGame.Version}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding SelectedGame.Source}" Opacity="0.7" FontSize="12" Margin="0,4,0,10"
+                           TextTrimming="CharacterEllipsis" />
+                <Button DockPanel.Dock="Bottom" Content="{Binding SelectedGame.ButtonText}" Padding="10,6" Margin="0,12,0,0"
+                        Command="{Binding SelectedGame.DownloadCommand}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <TextBlock Text="{Binding SelectedGame.Description}" TextWrapping="Wrap" />
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
                 <ItemsControl ItemsSource="{Binding Games}">
@@ -35,7 +72,10 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Width="190" Margin="0,0,14,14" Background="#22808080" CornerRadius="4">
+                            <Border Width="190" Margin="0,0,14,14" Background="#22808080" CornerRadius="4" Cursor="Hand">
+                                <Border.InputBindings>
+                                    <MouseBinding MouseAction="LeftClick" Command="{Binding SelectCommand}" />
+                                </Border.InputBindings>
                                 <DockPanel>
                                     <!-- As tall as the cover needs. The title stands in while it loads, or if there is none. -->
                                     <Grid DockPanel.Dock="Top" Background="#33000000">

@@ -17,13 +17,20 @@ namespace JDProgress
         /// <summary>The cover's web address, or null.</summary>
         public Uri Image { get; private set; }
         public string ButtonText { get { return buttonText; } set { SetValue(ref buttonText, value); } }
+        public string Description { get; private set; }
+        /// <summary>Such as "Version 1.2", or null if the API doesn't say.</summary>
+        public string Version { get; private set; }
         public RelayCommand DownloadCommand { get; private set; }
+        public RelayCommand SelectCommand { get; private set; }
 
         public ShopGameVM(FeedItem item, GameShopViewModel owner)
         {
             Title = item.Title;
             Source = item.Source;
             Image = item.Image == null ? null : new Uri(item.Image);
+            Description = item.Description ?? "This API doesn't give a description.";
+            Version = item.Version == null ? null : "Version " + item.Version;
+            SelectCommand = new RelayCommand(() => owner.SelectedGame = this);
             DownloadCommand = new RelayCommand(async () => await owner.DownloadAsync(this, item));
         }
     }
@@ -55,6 +62,7 @@ namespace JDProgress
         private string selectedApi = AllApis;
         private string notice = "";
         private bool hasMore;
+        private ShopGameVM selectedGame;
 
         public ObservableCollection<ShopGameVM> Games { get; private set; }
         public ObservableCollection<string> ApiNames { get; private set; }
@@ -62,6 +70,8 @@ namespace JDProgress
         public string Query { get { return query; } set { SetValue(ref query, value); } }
         public string Notice { get { return notice; } set { SetValue(ref notice, value); } }
         public bool HasMore { get { return hasMore; } set { SetValue(ref hasMore, value); } }
+        /// <summary>The game in the details panel, or null if the panel is closed.</summary>
+        public ShopGameVM SelectedGame { get { return selectedGame; } set { SetValue(ref selectedGame, value); } }
         public string SelectedApi
         {
             get { return selectedApi; }
@@ -77,6 +87,7 @@ namespace JDProgress
         public RelayCommand SearchCommand { get; private set; }
         public RelayCommand MoreCommand { get; private set; }
         public RelayCommand AddApisCommand { get; private set; }
+        public RelayCommand CloseDetailsCommand { get; private set; }
 
         public GameShopViewModel(JDSettingsViewModel settings, JDClient client, Action addApis)
         {
@@ -86,6 +97,7 @@ namespace JDProgress
             ApiNames = new ObservableCollection<string> { AllApis };
             SearchCommand = new RelayCommand(async () => await SearchAsync());
             MoreCommand = new RelayCommand(async () => await MoreAsync());
+            CloseDetailsCommand = new RelayCommand(() => SelectedGame = null);
             AddApisCommand = new RelayCommand(() =>
             {
                 addApis();
@@ -123,6 +135,7 @@ namespace JDProgress
             }
 
             Games.Clear();
+            SelectedGame = null;
             shownLinks.Clear();
             HasMore = false;
             shelves = apis.Where(a => selectedApi == AllApis || NameOf(a) == selectedApi)

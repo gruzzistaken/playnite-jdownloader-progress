@@ -25,6 +25,10 @@ namespace JDProgress
         public string Source { get; set; }
         /// <summary>A picture's web address, or null. Only JSON APIs give one.</summary>
         public string Image { get; set; }
+        /// <summary>Plain text about the game, or null. Only JSON APIs give one.</summary>
+        public string Description { get; set; }
+        /// <summary>The game's version, or null. Only JSON APIs give one.</summary>
+        public string Version { get; set; }
         public DateTimeOffset? Published { get; set; }
     }
 

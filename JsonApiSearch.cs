@@ -21,6 +21,8 @@ namespace JDProgress
         /// <summary>Lists games without a search, or null if the API can't.</summary>
         public string BrowseAddress { get; private set; }
         public string[] ImagePaths { get; private set; }
+        public string[] DescriptionPaths { get; private set; }
+        public string[] VersionPaths { get; private set; }
         /// <summary>Replaced by the page number, counting from 1.</summary>
         public const string PagePlaceholder = "{page}";
 
@@ -51,6 +53,8 @@ namespace JDProgress
                 TitlePaths = new[] { "title", "name" },
                 LinkPaths = new[] { "download_url", "link", "url" },
                 ImagePaths = new[] { "image", "cover", "cover_url", "thumbnail" },
+                DescriptionPaths = new[] { "description", "summary" },
+                VersionPaths = new[] { "version" },
                 Headers = new List<KeyValuePair<string, string>>()
             };
             // Messages leave the rest of the line out, since it may hold a key.
@@ -69,6 +73,8 @@ namespace JDProgress
                 else if (name == "title" && value.Length > 0) { api.TitlePaths = new[] { value }; }
                 else if (name == "link" && value.Length > 0) { api.LinkPaths = new[] { value }; }
                 else if (name == "image" && value.Length > 0) { api.ImagePaths = new[] { value }; }
+                else if (name == "description" && value.Length > 0) { api.DescriptionPaths = new[] { value }; }
+                else if (name == "version" && value.Length > 0) { api.VersionPaths = new[] { value }; }
                 else if (name == "browse" && IsAddress(value)) { api.BrowseAddress = value; }
                 else if (name == "header" && colon > 0)
                 {
@@ -78,7 +84,7 @@ namespace JDProgress
                 else
                 {
                     throw new FormatException("The API " + new Uri(api.Address).Host + " has a part that isn't " +
-                                              "title=..., link=..., list=..., image=..., browse=a web address or header=Name: value.");
+                                              "title=..., link=..., list=..., image=..., description=..., version=..., browse=a web address or header=Name: value.");
                 }
             }
             // An address that doesn't ask for a name lists everything anyway.
@@ -249,10 +255,22 @@ namespace JDProgress
                     Kind = links.Count == 1 ? "Link" : links.Count + " links",
                     FindFiles = links.Count == 1 ? (Func<Task<List<string>>>)null : () => Task.FromResult(links),
                     Source = url.Host,
-                    Image = FeedSearch.Absolute(TextsOrFill(entry, api.ImagePaths).FirstOrDefault(), url)
+                    Image = FeedSearch.Absolute(TextsOrFill(entry, api.ImagePaths).FirstOrDefault(), url),
+                    Description = PlainText(Texts(entry, api.DescriptionPaths).FirstOrDefault()),
+                    Version = PlainText(Texts(entry, api.VersionPaths).FirstOrDefault())
                 });
             }
             return items;
+        }
+
+        /// <summary>Takes out HTML, which many APIs have in their descriptions. Null if nothing is left.</summary>
+        private static string PlainText(string text)
+        {
+            if (text == null) { return null; }
+            text = Regex.Replace(text, @"<br\s*/?>|</p>|</li>", "\n", RegexOptions.IgnoreCase);
+            text = WebUtility.HtmlDecode(Regex.Replace(text, @"</?[a-zA-Z][^<>]*>", ""));
+            text = Regex.Replace(text.Replace("\r\n", "\n"), @"\n\s*\n\s*", "\n\n").Trim();
+            return text.Length == 0 ? null : text;
         }
 
         private static List<string> Links(object entry, JsonApi api)
