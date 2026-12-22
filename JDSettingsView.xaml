@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Foreground="{DynamicResource TextBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="20" MaxWidth="420" HorizontalAlignment="Left">
         <TextBlock Text="JDownloader host" />
         <TextBox Text="{Binding Settings.Host, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,12" />
@@ -26,7 +27,7 @@
         <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,4"
                    Text="Put {query} where the game's name goes. If results don't show up, add which fields hold the title and link. If the API needs a key, add it as a header:" />
         <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,4" FontFamily="Consolas"
-                   Text="https://example.com/search?q={}{query} | title=name | link=files.url | header=X-Api-Key: your key" />
+                   Text="https://example.com/search?q={query} | title=name | link=files.url | header=X-Api-Key: your key" />
         <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,12"
                    Text="Keys are saved as plain text in Playnite's folder on this PC, and are only sent to that API." />
 
@@ -38,4 +39,5 @@
         <TextBlock TextWrapping="Wrap" Opacity="0.7"
                    Text="In JDownloader: Settings > Advanced Settings > search 'RemoteAPI' and enable 'Deprecated API'. Leave 'localhost only' on if JDownloader runs on this PC." />
     </StackPanel>
+    </ScrollViewer>
 </UserControl>
