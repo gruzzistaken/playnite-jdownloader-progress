@@ -23,7 +23,7 @@ namespace JDProgress
             parts.Add(item.Source);
             if (item.Published.HasValue) { parts.Add(item.Published.Value.LocalDateTime.ToShortDateString()); }
             parts.Add(new Uri(item.Link).Host);
-            Detail = string.Join("  ·  ", parts);
+            Detail = string.Join("  ·  ", parts.Distinct());
 
             UseCommand = new RelayCommand(async () => await owner.UseAsync(item));
             OpenCommand = new RelayCommand(() => owner.OpenInBrowser(item.Link));
