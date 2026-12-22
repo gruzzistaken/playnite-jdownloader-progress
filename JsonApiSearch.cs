@@ -172,7 +172,7 @@ namespace JDProgress
             foreach (var entry in entries)
             {
                 var title = Texts(entry, api.TitlePaths).FirstOrDefault();
-                var links = Texts(entry, api.LinkPaths).Select(l => FeedSearch.Absolute(l, url))
+                var links = Links(entry, api).Select(l => FeedSearch.Absolute(l, url))
                     .Where(l => l != null).Distinct().ToList();
                 if (title == null || links.Count == 0) { continue; }
 
@@ -186,6 +186,31 @@ namespace JDProgress
                 });
             }
             return items;
+        }
+
+        private static List<string> Links(object entry, JsonApi api)
+        {
+            // Only a link the user set can be a pattern; the default field names have no braces.
+            return api.LinkPaths[0].Contains("{") ? Fill(entry, api.LinkPaths[0]) : Texts(entry, api.LinkPaths);
+        }
+
+        /// <summary>
+        /// Builds links from a pattern such as "/files/{id}/{files.name}". If the last field has several values,
+        /// each gives a link; the others use their first value. Empty if the entry lacks one of the fields.
+        /// </summary>
+        private static List<string> Fill(object entry, string pattern)
+        {
+            var links = new List<string> { pattern };
+            var fields = Regex.Matches(pattern, @"\{([^{}]+)\}").Cast<Match>().ToList();
+            foreach (var field in fields)
+            {
+                // Escaped so that a "#" or "?" in a file name stays part of the name. Slashes may be folders.
+                var values = Texts(entry, new[] { field.Groups[1].Value })
+                    .Select(v => Uri.EscapeDataString(v).Replace("%2F", "/"))
+                    .Take(field == fields.Last() ? int.MaxValue : 1).ToList();
+                links = links.SelectMany(l => values.Select(v => l.Replace(field.Value, v))).ToList();
+            }
+            return links;
         }
 
         /// <summary>The text at the first of these paths that has any.</summary>

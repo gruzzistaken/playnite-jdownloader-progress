@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Homebrew Hub",
+    "description": "Free homebrew games for Game Boy, Game Boy Color, Game Boy Advance and NES, shared by the people who made them. You need an emulator to play them.",
+    "website": "https://hh.gbdev.io/",
+    "api": "https://hh3.gbdev.io/api/search?title={query} | list=entries | link=/static/{basepath}/entries/{slug}/{files.filename}"
+  },
+  {
+    "name": "Doomworld idgames archive",
+    "description": "Free levels and mods for Doom, Doom II, Heretic and Hexen. You need the original game or a free replacement such as Freedoom.",
+    "website": "https://www.doomworld.com/idgames/",
+    "api": "https://www.doomworld.com/idgames/api/api.php?action=search&type=title&out=json&query={query} | list=content.file | link=https://www.gamers.org/pub/idgames/{dir}{filename}"
+  }
+]

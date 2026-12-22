@@ -80,6 +80,21 @@ namespace JDProgress
             vm.Start();
         }
 
+        /// <summary>Opened from the settings, so it has to be modal like they are.</summary>
+        internal void ShowApiShop(JDSettings settings)
+        {
+            var vm = new ApiShopViewModel(new ApiShop(), settings);
+            var window = PlayniteApi.Dialogs.CreateWindow(new WindowCreationOptions { ShowMinimizeButton = false });
+            window.Title = "Browse APIs";
+            window.Width = 680;
+            window.Height = 520;
+            window.Content = new ApiShopView { DataContext = vm };
+            window.Owner = PlayniteApi.Dialogs.GetCurrentAppWindow();
+            window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            var ignored = vm.LoadAsync();
+            window.ShowDialog();
+        }
+
         public override void OnApplicationStarted(OnApplicationStartedEventArgs args)
         {
             if (settingsVm.Settings.CheckForUpdates) { var ignored = CheckForUpdatesAsync(); }

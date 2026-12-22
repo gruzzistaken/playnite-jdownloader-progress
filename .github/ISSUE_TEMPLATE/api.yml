@@ -1,0 +1,45 @@
+name: Suggest an API
+description: Suggest an entry for the list of ready-made APIs in the extension.
+title: "API: "
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Name
+    validations:
+      required: true
+  - type: input
+    id: website
+    attributes:
+      label: Website
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What does it have?
+      description: One or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: The API line
+      description: The line that works in your own settings. Write YOUR_KEY where a key goes. Don't post your real key.
+      placeholder: https://example.com/search?q={query} | title=name | link=files.url
+    validations:
+      required: true
+  - type: input
+    id: key
+    attributes:
+      label: How do people get a key?
+      description: Leave empty if it doesn't need one.
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Rules
+      options:
+        - label: Everything it links to is free or shared with the owner's permission. No pirated games, cracks or repacks.
+          required: true
+        - label: I tried this line in the extension and it found results.
+          required: true

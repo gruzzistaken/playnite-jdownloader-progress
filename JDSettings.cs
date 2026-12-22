@@ -38,10 +38,13 @@ namespace JDProgress
         // The same instance is kept for the lifetime of the plugin so open views always see current values.
         public JDSettings Settings { get; }
 
+        public RelayCommand BrowseApisCommand { get; }
+
         public JDSettingsViewModel(JDProgressPlugin plugin)
         {
             this.plugin = plugin;
             Settings = plugin.LoadPluginSettings<JDSettings>() ?? new JDSettings();
+            BrowseApisCommand = new RelayCommand(() => plugin.ShowApiShop(Settings));
         }
 
         public void BeginEdit()
