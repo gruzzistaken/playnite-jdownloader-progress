@@ -6,10 +6,10 @@ namespace JDProgress
     {
         private readonly DownloadsViewModel vm;
 
-        public DownloadsView(JDSettingsViewModel settings, JDClient client)
+        public DownloadsView(JDSettingsViewModel settings, JDClient client, FileChoices choices)
         {
             InitializeComponent();
-            vm = new DownloadsViewModel(settings, client);
+            vm = new DownloadsViewModel(settings, client, choices);
             DataContext = vm;
         }
 

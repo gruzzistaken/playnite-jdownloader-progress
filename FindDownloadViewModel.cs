@@ -46,6 +46,8 @@ namespace JDProgress
         private string searchNotice = "";
         private string sendNotice = "";
 
+        /// <summary>For the "Choose files first" box, which all pages share.</summary>
+        public JDSettingsViewModel Options { get { return settings; } }
         public string GameName { get; private set; }
         public ObservableCollection<FeedResultVM> Results { get; private set; }
 
@@ -265,7 +267,7 @@ namespace JDProgress
                 }
 
                 SendNotice = "Sent. Waiting for JDownloader to check the links...";
-                var started = await client.StartJobAsync(job, TimeSpan.FromMinutes(2));
+                var started = await client.StartJobAsync(job, TimeSpan.FromMinutes(2), Options.FileChooser(GameName));
                 SendNotice = started > 0
                     ? "Downloading " + started + (started == 1 ? " file." : " files.") + " See the JDownloader tab for progress."
                     : "JDownloader found nothing it can download there. Check its LinkGrabber, or open the page and copy the download link itself.";

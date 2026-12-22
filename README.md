@@ -35,6 +35,9 @@ Website: https://gruzzistaken.github.io/playnite-jdownloader-progress/
   ignoring queue limits), **Folder** (opens the download folder, local JDownloader only) and **Remove**
   (removes it from the list, asks first, and does not delete downloaded files).
 - **Per-file view:** click the arrow on a package to see its files with their own progress, speed, host and status.
+- **Choose files:** untick a file in the per-file view to leave it out of the download, and tick it to add it back.
+  To choose before anything starts, tick **Choose files first** where you add links, in Find download or in the game shop.
+  Resuming or forcing a package from JDownloader's own window starts the files you left out as well.
 
 ## Install
 Download `JDProgress-<version>.pext` from the [Releases](../../releases) page and double-click it

@@ -20,6 +20,7 @@ namespace JDProgress
         private readonly ArchiveSearch archive = new ArchiveSearch();
         private readonly UpdateChecker updates = new UpdateChecker();
         private readonly GameShopViewModel gameShop;
+        private readonly FileChoices fileChoices;
         private DownloadsView view;
 
         public override Guid Id { get; } = Guid.Parse("7f3c1a6e-5b2d-4e8a-9c41-2d7e0a9b6f13");
@@ -28,6 +29,7 @@ namespace JDProgress
         {
             settingsVm = new JDSettingsViewModel(this);
             client = new JDClient(() => settingsVm.Settings.BaseUrl);
+            fileChoices = new FileChoices(Path.Combine(GetPluginUserDataPath(), "unwanted-files.json"));
             gameShop = new GameShopViewModel(settingsVm, client, () => ShowApiShop(false));
             Properties = new GenericPluginProperties { HasSettings = true };
         }
@@ -46,7 +48,7 @@ namespace JDProgress
                 },
                 Opened = () =>
                 {
-                    view = new DownloadsView(settingsVm, client);
+                    view = new DownloadsView(settingsVm, client, fileChoices);
                     view.Start();
                     return view;
                 },
@@ -96,6 +98,27 @@ namespace JDProgress
             window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             window.Show();
             vm.Start();
+        }
+
+        /// <summary>
+        /// Asks which files to download. Returns null if the window is closed without choosing. Can be called from any
+        /// thread, and waits for the answer.
+        /// </summary>
+        internal HashSet<long> AskForFiles(string title, List<JDCrawledLink> links)
+        {
+            return Application.Current.Dispatcher.Invoke(() =>
+            {
+                var window = PlayniteApi.Dialogs.CreateWindow(new WindowCreationOptions { ShowMinimizeButton = false });
+                var vm = new ChooseFilesViewModel(title, links, () => window.Close());
+                window.Title = "Choose files";
+                window.Width = 640;
+                window.Height = 520;
+                window.Content = new ChooseFilesView { DataContext = vm };
+                window.Owner = PlayniteApi.Dialogs.GetCurrentAppWindow();
+                window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+                window.ShowDialog();
+                return vm.Chosen;
+            });
         }
 
         /// <summary>Modal, because it can be opened from the settings, which are too.</summary>

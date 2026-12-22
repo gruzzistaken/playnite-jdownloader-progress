@@ -47,6 +47,7 @@ namespace JDProgress
         public long uuid { get; set; }
         public string name { get; set; }
         public string availability { get; set; }
+        public long bytesTotal { get; set; }
     }
 
     public class JDJob
@@ -59,6 +60,10 @@ namespace JDProgress
     {
         public LinksNotStartedException(Exception inner)
             : base("JDownloader has the links, but stopped answering before they were started. Start them in JDownloader itself.", inner)
+        {
+        }
+
+        public LinksNotStartedException(string message) : base(message)
         {
         }
     }
@@ -148,9 +153,16 @@ namespace JDProgress
             return CommandAsync("/downloadsV2/setEnabled", enabled, new long[0], new[] { packageId });
         }
 
-        public Task ForceStartPackageAsync(long packageId)
+        /// <summary>JDownloader leaves disabled files out: they aren't downloaded and don't count for the package's size.</summary>
+        public Task SetFilesEnabledAsync(IEnumerable<long> fileIds, bool enabled)
         {
-            return CommandAsync("/downloadcontroller/forceDownload", new long[0], new[] { packageId });
+            return CommandAsync("/downloadsV2/setEnabled", enabled, fileIds.ToArray(), new long[0]);
+        }
+
+        /// <summary>Force-starting a whole package also downloads its disabled files, so this takes the files instead.</summary>
+        public Task ForceStartFilesAsync(IEnumerable<long> fileIds)
+        {
+            return CommandAsync("/downloadcontroller/forceDownload", fileIds.ToArray(), new long[0]);
         }
 
         /// <summary>Removes the package from JDownloader's list (it does not delete files).</summary>
@@ -185,11 +197,13 @@ namespace JDProgress
         /// and starts downloading. Returns how many were started. This is done here because JDownloader's own
         /// autostart option was seen leaving links in the LinkGrabber.
         /// </summary>
-        /// <exception cref="LinksNotStartedException">JDownloader stopped answering.</exception>
-        public async Task<int> StartJobAsync(long jobId, TimeSpan timeout)
+        /// <param name="choose">Asks which of several files to download, or null to download all of them. It returns the
+        /// ids of the chosen files, or null if the user didn't want to choose. The others are added too, but disabled.</param>
+        /// <exception cref="LinksNotStartedException">JDownloader stopped answering, or the user didn't choose.</exception>
+        public async Task<int> StartJobAsync(long jobId, TimeSpan timeout, Func<List<JDCrawledLink>, HashSet<long>> choose)
         {
             var deadline = DateTime.UtcNow + timeout;
-            var usable = new List<long>();
+            var usable = new List<JDCrawledLink>();
             var lastCount = -1;
             var failures = 0;
             while (DateTime.UtcNow < deadline)
@@ -203,6 +217,7 @@ namespace JDProgress
                     {
                         jobUUIDs = new[] { jobId },
                         availability = true,
+                        bytesTotal = true,
                         maxResults = -1,
                         startAt = 0
                     }).ConfigureAwait(false) ?? new List<JDCrawledLink>();
@@ -216,23 +231,40 @@ namespace JDProgress
                     continue;
                 }
 
-                usable = found.Where(l => l.availability != "OFFLINE").Select(l => l.uuid).ToList();
+                usable = found.Where(l => l.availability != "OFFLINE").ToList();
                 // Links can keep arriving, so wait for two equal counts with the crawler idle.
                 if (!collecting && found.Count == lastCount) { break; }
                 lastCount = found.Count;
             }
             if (usable.Count == 0) { return 0; }
 
+            var all = usable.Select(l => l.uuid).ToList();
+            var unwanted = new List<long>();
+            if (choose != null && usable.Count > 1)
+            {
+                var chosen = choose(usable);
+                if (chosen == null)
+                {
+                    throw new LinksNotStartedException("Nothing was started. The links are still in JDownloader's LinkGrabber.");
+                }
+                unwanted = all.Where(id => !chosen.Contains(id)).ToList();
+            }
+
             try
             {
-                await CommandAsync("/linkgrabberv2/moveToDownloadlist", usable, new long[0]).ConfigureAwait(false);
+                // Before moving them, because JDownloader may start on files as soon as they are in the download list.
+                if (unwanted.Count > 0)
+                {
+                    await CommandAsync("/linkgrabberv2/setEnabled", false, unwanted, new long[0]).ConfigureAwait(false);
+                }
+                await CommandAsync("/linkgrabberv2/moveToDownloadlist", all, new long[0]).ConfigureAwait(false);
                 await StartAsync().ConfigureAwait(false);
             }
             catch (Exception ex)
             {
                 throw new LinksNotStartedException(ex);
             }
-            return usable.Count;
+            return all.Count - unwanted.Count;
         }
 
         // ---- plumbing -----------------------------------------------------------------

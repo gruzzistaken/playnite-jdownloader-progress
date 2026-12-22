@@ -64,6 +64,8 @@ namespace JDProgress
         private bool hasMore;
         private ShopGameVM selectedGame;
 
+        /// <summary>For the "Choose files first" box, which all pages share.</summary>
+        public JDSettingsViewModel Options { get { return settings; } }
         public ObservableCollection<ShopGameVM> Games { get; private set; }
         public ObservableCollection<string> ApiNames { get; private set; }
 
@@ -228,7 +230,7 @@ namespace JDProgress
                 var links = item.FindFiles == null ? new List<string> { item.Link } : await item.FindFiles();
                 var job = await client.AddLinksAsJobAsync(string.Join(Environment.NewLine, links), item.Title);
                 Notice = "Sent " + item.Title + " to JDownloader. It is checking the links...";
-                var started = await client.StartJobAsync(job, TimeSpan.FromMinutes(2));
+                var started = await client.StartJobAsync(job, TimeSpan.FromMinutes(2), Options.FileChooser(item.Title));
                 Notice = started > 0
                     ? "Downloading " + item.Title + ". See the JDownloader tab for progress."
                     : "JDownloader found nothing it can download for " + item.Title + ".";

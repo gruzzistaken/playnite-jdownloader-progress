@@ -59,8 +59,13 @@
                          AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" MaxHeight="120"
                          VerticalScrollBarVisibility="Auto" />
             </DockPanel>
-            <CheckBox Content="Start downloading right away" IsChecked="{Binding AutoStart}" Margin="0,8,0,0"
-                      Foreground="{DynamicResource TextBrush}" />
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <CheckBox Content="Start downloading right away" IsChecked="{Binding AutoStart}"
+                          Foreground="{DynamicResource TextBrush}" />
+                <CheckBox Content="Choose files first" IsChecked="{Binding Options.ChooseFiles}" IsEnabled="{Binding AutoStart}"
+                          Margin="16,0,0,0" Foreground="{DynamicResource TextBrush}"
+                          ToolTip="When there is more than one file, ask which ones to download" />
+            </StackPanel>
             <TextBlock Text="{Binding SendNotice}" Opacity="0.7" TextWrapping="Wrap" MinHeight="34" Margin="0,8,0,0" />
         </StackPanel>
     </Grid>

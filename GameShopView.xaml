@@ -12,6 +12,9 @@
                 <Button Content="Search" Command="{Binding SearchCommand}" Padding="14,5" Margin="0,0,6,0" />
                 <ComboBox ItemsSource="{Binding ApiNames}" SelectedItem="{Binding SelectedApi}" MinWidth="150" Margin="0,0,6,0"
                           VerticalContentAlignment="Center" />
+                <CheckBox Content="Choose files first" IsChecked="{Binding Options.ChooseFiles}" VerticalAlignment="Center"
+                          Margin="6,0,12,0" Foreground="{DynamicResource TextBrush}"
+                          ToolTip="When there is more than one file, ask which ones to download" />
                 <Button Content="Add APIs" Command="{Binding AddApisCommand}" Padding="14,5"
                         ToolTip="Choose where the shop's games come from" />
             </StackPanel>

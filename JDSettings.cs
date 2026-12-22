@@ -13,6 +13,7 @@ namespace JDProgress
         private string feedUrls = "";
         private string jsonApis = "";
         private bool checkForUpdates = true;
+        private bool chooseFiles;
 
         public string Host { get { return host; } set { SetValue(ref host, value); } }
         public int Port { get { return port; } set { SetValue(ref port, value); } }
@@ -25,6 +26,9 @@ namespace JDProgress
         public string JsonApis { get { return jsonApis; } set { SetValue(ref jsonApis, value); } }
 
         public bool CheckForUpdates { get { return checkForUpdates; } set { SetValue(ref checkForUpdates, value); } }
+
+        /// <summary>Ask which files to download when there are several. Set on the pages that send links, not in the settings.</summary>
+        public bool ChooseFiles { get { return chooseFiles; } set { SetValue(ref chooseFiles, value); } }
 
         [DontSerialize]
         public string BaseUrl { get { return "http://" + Host + ":" + Port; } }
@@ -39,6 +43,26 @@ namespace JDProgress
         public JDSettings Settings { get; }
 
         public RelayCommand BrowseApisCommand { get; }
+
+        /// <summary>The "Choose files first" box. It is on several pages, which share this one choice.</summary>
+        public bool ChooseFiles
+        {
+            get { return Settings.ChooseFiles; }
+            set
+            {
+                if (Settings.ChooseFiles == value) { return; }
+                Settings.ChooseFiles = value;
+                OnPropertyChanged(nameof(ChooseFiles));
+                plugin.SavePluginSettings(Settings);
+            }
+        }
+
+        /// <summary>What to pass to <see cref="JDClient.StartJobAsync"/>: asks for the files if the box is ticked.</summary>
+        public Func<List<JDCrawledLink>, HashSet<long>> FileChooser(string title)
+        {
+            if (!ChooseFiles) { return null; }
+            return links => plugin.AskForFiles(title, links);
+        }
 
         public JDSettingsViewModel(JDProgressPlugin plugin)
         {

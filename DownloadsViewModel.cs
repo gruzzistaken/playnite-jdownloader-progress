@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic; // Playnite's ObservableObject lives in this namespace
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 
@@ -34,21 +35,41 @@ namespace JDProgress
         private string name;
         private double percent;
         private string detail;
+        private bool isWanted = true;
+        private bool canChoose = true;
 
         public long Uuid { get; private set; }
         public string Name { get { return name; } set { SetValue(ref name, value); } }
         public double Percent { get { return percent; } set { SetValue(ref percent, value); } }
         public string Detail { get { return detail; } set { SetValue(ref detail, value); } }
+        /// <summary>Whether the file is downloaded with its package.</summary>
+        public bool IsWanted { get { return isWanted; } set { SetValue(ref isWanted, value); } }
+        /// <summary>A finished file is there already, so there is nothing left to choose.</summary>
+        public bool CanChoose { get { return canChoose; } set { SetValue(ref canChoose, value); } }
 
-        public FileVM(long uuid) { Uuid = uuid; }
+        public RelayCommand ToggleCommand { get; private set; }
 
-        public void Update(JDLink l)
+        public FileVM(long uuid, PackageVM package)
         {
+            Uuid = uuid;
+            ToggleCommand = new RelayCommand(async () =>
+            {
+                // Right away, like the box itself. If JDownloader refuses, the next refresh puts it back.
+                IsWanted = !IsWanted;
+                await package.SetWantedAsync(new[] { Uuid }, IsWanted);
+            });
+        }
+
+        public void Update(JDLink l, bool wanted, bool paused)
+        {
+            IsWanted = wanted;
+            CanChoose = !l.finished;
             Name = l.name;
             Percent = l.bytesTotal > 0 ? l.bytesLoaded * 100.0 / l.bytesTotal : (l.finished ? 100 : 0);
 
             var parts = new List<string>();
-            if (!l.enabled) { parts.Add("Disabled"); }
+            if (!wanted && !l.finished) { parts.Add("Won't download"); }
+            else if (paused && !l.finished) { parts.Add("Paused"); }
             if (l.finished)
             {
                 parts.Add("Finished");
@@ -78,6 +99,9 @@ namespace JDProgress
         private string filesStatus = "";
         private bool enabled = true;
         private bool isExpanded;
+        private bool hasSeveralFiles;
+        private int changes; // Goes up when a change to the files begins and ends, to spot answers from before it.
+        private readonly SemaphoreSlim changing = new SemaphoreSlim(1, 1);
 
         public long Uuid { get; private set; }
         public string Name { get { return name; } set { SetValue(ref name, value); } }
@@ -85,6 +109,8 @@ namespace JDProgress
         public string Detail { get { return detail; } set { SetValue(ref detail, value); } }
         public string SaveTo { get { return saveTo; } set { SetValue(ref saveTo, value); } }
         public string FilesStatus { get { return filesStatus; } set { SetValue(ref filesStatus, value); } }
+
+        public bool HasSeveralFiles { get { return hasSeveralFiles; } set { SetValue(ref hasSeveralFiles, value); } }
 
         public ObservableCollection<FileVM> Files { get; private set; }
 
@@ -122,6 +148,8 @@ namespace JDProgress
         public RelayCommand ForceStartCommand { get; private set; }
         public RelayCommand OpenFolderCommand { get; private set; }
         public RelayCommand RemoveCommand { get; private set; }
+        public RelayCommand WantAllCommand { get; private set; }
+        public RelayCommand WantNoneCommand { get; private set; }
 
         public PackageVM(long uuid, DownloadsViewModel owner)
         {
@@ -129,10 +157,10 @@ namespace JDProgress
             this.owner = owner;
             Files = new ObservableCollection<FileVM>();
 
-            TogglePauseCommand = new RelayCommand(async () =>
-                await owner.RunAsync(() => owner.Client.SetPackageEnabledAsync(Uuid, !enabled)));
-            ForceStartCommand = new RelayCommand(async () =>
-                await owner.RunAsync(() => owner.Client.ForceStartPackageAsync(Uuid)));
+            TogglePauseCommand = new RelayCommand(async () => await ChangeAsync(TogglePauseAsync));
+            ForceStartCommand = new RelayCommand(async () => await ChangeAsync(ForceStartAsync));
+            WantAllCommand = new RelayCommand(async () => await SetWantedAsync(null, true));
+            WantNoneCommand = new RelayCommand(async () => await SetWantedAsync(null, false));
             OpenFolderCommand = new RelayCommand(() => OpenFolder());
             RemoveCommand = new RelayCommand(async () => await RemoveAsync());
         }
@@ -163,14 +191,129 @@ namespace JDProgress
             Detail = string.Join("  ·  ", parts);
         }
 
+        // JDownloader pauses a package by disabling all of its files, so a file that is disabled while others aren't is one
+        // the user doesn't want. Which files those were in a paused package is remembered in owner.Choices.
+        private static bool IsPaused(List<JDLink> links)
+        {
+            return links.Count > 0 && links.All(l => !l.enabled);
+        }
+
+        private HashSet<long> FindUnwanted(List<JDLink> links)
+        {
+            if (!IsPaused(links)) { return new HashSet<long>(links.Where(l => !l.enabled).Select(l => l.uuid)); }
+            var remembered = owner.Choices.Get(Uuid);
+            return new HashSet<long>(links.Select(l => l.uuid).Where(remembered.Contains));
+        }
+
+        /// <summary>
+        /// Runs a change to this package's files, one at a time. The change gets the files as they are now, and returns
+        /// something to tell the user, or null.
+        /// </summary>
+        private async Task ChangeAsync(Func<List<JDLink>, Task<string>> change)
+        {
+            await changing.WaitAsync();
+            changes++;
+            string message = null;
+            try
+            {
+                await owner.RunAsync(async () =>
+                {
+                    try
+                    {
+                        message = await change(await owner.Client.QueryLinksAsync(Uuid) ?? new List<JDLink>());
+                    }
+                    finally
+                    {
+                        changes++;
+                    }
+                });
+                if (message != null) { owner.Notice = message; }
+                await RefreshFilesAsync();
+            }
+            finally
+            {
+                changing.Release();
+            }
+        }
+
+        private const string NothingTicked = "No files are ticked in this package. Open it and tick the ones you want.";
+
+        private async Task<string> TogglePauseAsync(List<JDLink> links)
+        {
+            var unwanted = FindUnwanted(links);
+            if (!IsPaused(links))
+            {
+                owner.Choices.Set(Uuid, unwanted);
+                await owner.Client.SetPackageEnabledAsync(Uuid, false);
+                return null;
+            }
+            var wanted = links.Select(l => l.uuid).Where(id => !unwanted.Contains(id)).ToList();
+            if (wanted.Count == 0) { return NothingTicked; }
+            await owner.Client.SetFilesEnabledAsync(wanted, true);
+            return null;
+        }
+
+        private async Task<string> ForceStartAsync(List<JDLink> links)
+        {
+            var unwanted = FindUnwanted(links);
+            var wanted = links.Select(l => l.uuid).Where(id => !unwanted.Contains(id)).ToList();
+            if (wanted.Count == 0) { return NothingTicked; }
+            await owner.Client.ForceStartFilesAsync(wanted);
+            return null;
+        }
+
+        /// <summary>Ticks or unticks files, or all of them if <paramref name="ids"/> is null. Finished files are left alone.</summary>
+        internal async Task SetWantedAsync(IEnumerable<long> ids, bool wanted)
+        {
+            var shouldDownload = false;
+            await ChangeAsync(async links =>
+            {
+                var unwanted = FindUnwanted(links);
+                var targets = links.Where(l => !l.finished && (ids == null || ids.Contains(l.uuid)) && unwanted.Contains(l.uuid) == wanted)
+                    .Select(l => l.uuid).ToList();
+                if (targets.Count == 0) { return null; }
+
+                var paused = IsPaused(links);
+                // With no file ticked, the package only looks paused, so ticking one is enough to download it.
+                var nothingTicked = links.All(l => unwanted.Contains(l.uuid));
+                if (wanted) { unwanted.ExceptWith(targets); }
+                else { unwanted.UnionWith(targets); }
+
+                if (paused && !(wanted && nothingTicked))
+                {
+                    owner.Choices.Set(Uuid, unwanted); // Used when the package is resumed.
+                    return null;
+                }
+
+                if (links.All(l => unwanted.Contains(l.uuid))) { owner.Choices.Set(Uuid, unwanted); }
+                await owner.Client.SetFilesEnabledAsync(targets, wanted);
+                shouldDownload = wanted;
+                return null;
+            });
+            if (!shouldDownload) { return; }
+
+            // JDownloader stops by itself when it has nothing left to do, and is still "RUNNING" for a moment while it does.
+            await owner.WarnIfStoppedAsync();
+            await Task.Delay(3000);
+            await owner.WarnIfStoppedAsync();
+        }
+
         public async Task RefreshFilesAsync()
         {
             if (!isExpanded) { return; }
             try
             {
+                var before = changes;
                 var links = await owner.Client.QueryLinksAsync(Uuid) ?? new List<JDLink>();
-                MergeFiles(links);
-                FilesStatus = links.Count == 0 ? "No files in this package." : "";
+                // The files were changed in the meantime, so this answer would put the old ticks back.
+                if (before != changes) { return; }
+                var unwanted = FindUnwanted(links);
+                MergeFiles(links, unwanted);
+                HasSeveralFiles = links.Count > 1;
+                FilesStatus = links.Count == 0 ? "No files in this package."
+                    : links.Count == 1 ? ""
+                    : unwanted.Count == 0 ? "Untick the files you don't want."
+                    : (links.Count - unwanted.Count) + " of " + links.Count + " files ticked.";
             }
             catch (Exception ex)
             {
@@ -179,7 +322,7 @@ namespace JDProgress
         }
 
         // Update rows in place when the list is unchanged so the UI doesn't flicker.
-        private void MergeFiles(List<JDLink> links)
+        private void MergeFiles(List<JDLink> links, HashSet<long> unwanted)
         {
             bool same = links.Count == Files.Count;
             for (int i = 0; same && i < links.Count; i++)
@@ -195,14 +338,15 @@ namespace JDProgress
                 foreach (var l in links)
                 {
                     FileVM vm;
-                    if (!old.TryGetValue(l.uuid, out vm)) { vm = new FileVM(l.uuid); }
+                    if (!old.TryGetValue(l.uuid, out vm)) { vm = new FileVM(l.uuid, this); }
                     Files.Add(vm);
                 }
             }
 
+            var paused = IsPaused(links);
             for (int i = 0; i < links.Count; i++)
             {
-                Files[i].Update(links[i]);
+                Files[i].Update(links[i], !unwanted.Contains(links[i].uuid), paused);
             }
         }
 
@@ -246,7 +390,11 @@ namespace JDProgress
                 System.Windows.MessageBoxButton.YesNo,
                 System.Windows.MessageBoxImage.Question);
             if (answer != System.Windows.MessageBoxResult.Yes) { return; }
-            await owner.RunAsync(() => owner.Client.RemovePackageAsync(Uuid));
+            await owner.RunAsync(async () =>
+            {
+                await owner.Client.RemovePackageAsync(Uuid);
+                owner.Choices.Forget(Uuid);
+            });
         }
     }
 
@@ -257,6 +405,7 @@ namespace JDProgress
         private readonly DispatcherTimer timer = new DispatcherTimer();
         private bool busy;
         private const string NothingToPause = "Nothing is downloading, so there is nothing to pause.";
+        private const string PressStart = "JDownloader is stopped. Press Start to download the files you ticked.";
         private bool isAdding;
         private int failedRefreshes;
         private string state = ""; // as JDownloader last reported it
@@ -272,6 +421,9 @@ namespace JDProgress
         public ObservableCollection<PackageVM> Packages { get; private set; }
 
         internal JDClient Client { get { return client; } }
+        internal FileChoices Choices { get; private set; }
+        /// <summary>For the "Choose files first" box, which all pages share.</summary>
+        public JDSettingsViewModel Options { get { return settings; } }
 
         public bool IsLocalHost
         {
@@ -308,8 +460,9 @@ namespace JDProgress
         public RelayCommand AddLinksCommand { get; private set; }
         public RelayCommand PasteCommand { get; private set; }
 
-        public DownloadsViewModel(JDSettingsViewModel settings, JDClient client)
+        public DownloadsViewModel(JDSettingsViewModel settings, JDClient client, FileChoices choices)
         {
+            Choices = choices;
             this.settings = settings;
             this.client = client;
             Packages = new ObservableCollection<PackageVM>();
@@ -358,6 +511,20 @@ namespace JDProgress
             }
         }
 
+        /// <summary>Tells the user to press Start if JDownloader isn't downloading.</summary>
+        internal async Task WarnIfStoppedAsync()
+        {
+            try
+            {
+                SetState(await client.GetStateAsync());
+                if (state != "RUNNING" && !IsPaused) { Notice = PressStart; }
+            }
+            catch (Exception)
+            {
+                // The page already says so when JDownloader can't be reached.
+            }
+        }
+
         private async Task TogglePauseAsync()
         {
             var nothingToPause = false;
@@ -375,7 +542,7 @@ namespace JDProgress
         private void SetState(string value)
         {
             state = value ?? "";
-            if (state == "RUNNING" && Notice == NothingToPause) { Notice = ""; }
+            if (state == "RUNNING" && (Notice == NothingToPause || Notice == PressStart)) { Notice = ""; }
             OnPropertyChanged(nameof(PauseLabel));
         }
 
@@ -401,7 +568,7 @@ namespace JDProgress
                 }
 
                 AddNotice = "Sent. Waiting for JDownloader to check the links...";
-                var started = await client.StartJobAsync(job, TimeSpan.FromMinutes(2));
+                var started = await client.StartJobAsync(job, TimeSpan.FromMinutes(2), Options.FileChooser("Your links"));
                 AddNotice = started > 0
                     ? "Downloading " + started + (started == 1 ? " file." : " files.")
                     : "JDownloader found nothing it can download there. Check its LinkGrabber.";
