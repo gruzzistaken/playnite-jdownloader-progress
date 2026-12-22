@@ -23,6 +23,8 @@ namespace JDProgress
         /// <summary>Looks up the files to download when Link itself is only a page about them; otherwise null.</summary>
         public Func<Task<List<string>>> FindFiles { get; set; }
         public string Source { get; set; }
+        /// <summary>A picture's web address, or null. Only JSON APIs give one.</summary>
+        public string Image { get; set; }
         public DateTimeOffset? Published { get; set; }
     }
 

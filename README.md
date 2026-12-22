@@ -19,6 +19,8 @@ Website: https://gruzzistaken.github.io/playnite-jdownloader-progress/
   browser, or search your own RSS/Atom feeds for the game's name. The links go to JDownloader in a package named
   after the game. No feeds are included: add yours in the extension's settings, one per line. Most feeds only list
   recent posts; if a site offers a search feed, put `{query}` in its address where the game's name goes.
+- **Game shop:** a page in Playnite's sidebar with the games your JSON APIs list. Browse or search them, and press
+  **Download** to send one to JDownloader. It starts empty: press **Add APIs** to choose where its games come from.
 - **JSON APIs:** Find download can also search JSON APIs. None are on by default. In the settings, press
   **Browse APIs** to pick from a list of ready-made ones, or write your own, one per line. **Search feeds** searches
   them together with your feeds. See [JSON APIs](#json-apis) below.
@@ -62,6 +64,8 @@ Each line is an address with `{query}` where the game's name goes, then any of t
 | `title=name` | Field with the result's title | `title`, then `name` |
 | `link=files.url` | Field with the link, or a pattern (see below) | `download_url`, then `link`, then `url` |
 | `list=data.results` | Where the list of results is | The first list whose entries have a title and a link |
+| `image=cover` | Field or pattern with a picture, for the game shop | No pictures |
+| `browse=https://...` | Address that lists games without a search, for the game shop | Only searching works, unless the main address has no `{query}` |
 | `header=X-Api-Key: abc` | Header to send, for example a key. Can be repeated | No extra headers |
 
 Use dots to reach a field inside another one. If there is a list on the way, all of its links are used. For example,
@@ -71,6 +75,8 @@ this searches GitHub projects:
 
 If the API gives file names but not whole links, write `link` as a pattern with field names in braces, such as
 `link=https://example.com/files/{id}/{files.name}`. If the last field is a list, each entry gives a link.
+
+If the API gives its results in pages, put `{page}` in the address where the page number goes.
 
 - Only results whose title contains every word of the name are shown, and only `http` and `https` links are used.
 - Only GET requests work. Redirects aren't followed, so that a key is never passed on to another site.

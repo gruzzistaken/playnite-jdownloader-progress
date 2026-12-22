@@ -19,6 +19,7 @@ namespace JDProgress
         private readonly FeedSearch feeds = new FeedSearch();
         private readonly ArchiveSearch archive = new ArchiveSearch();
         private readonly UpdateChecker updates = new UpdateChecker();
+        private readonly GameShopViewModel gameShop;
         private DownloadsView view;
 
         public override Guid Id { get; } = Guid.Parse("7f3c1a6e-5b2d-4e8a-9c41-2d7e0a9b6f13");
@@ -27,6 +28,7 @@ namespace JDProgress
         {
             settingsVm = new JDSettingsViewModel(this);
             client = new JDClient(() => settingsVm.Settings.BaseUrl);
+            gameShop = new GameShopViewModel(settingsVm, client, () => ShowApiShop(false));
             Properties = new GenericPluginProperties { HasSettings = true };
         }
 
@@ -51,6 +53,22 @@ namespace JDProgress
                 Closed = () =>
                 {
                     if (view != null) { view.Stop(); }
+                }
+            };
+            yield return new SidebarItem
+            {
+                Type = SiderbarItemType.View,
+                Title = "Game shop",
+                Icon = new TextBlock
+                {
+                    Text = "\uE719", // "Shop" glyph
+                    FontFamily = new FontFamily("Segoe MDL2 Assets"),
+                    FontSize = 20
+                },
+                Opened = () =>
+                {
+                    gameShop.Start();
+                    return new GameShopView { DataContext = gameShop };
                 }
             };
         }
@@ -80,10 +98,10 @@ namespace JDProgress
             vm.Start();
         }
 
-        /// <summary>Opened from the settings, so it has to be modal like they are.</summary>
-        internal void ShowApiShop(JDSettings settings)
+        /// <summary>Modal, because it can be opened from the settings, which are too.</summary>
+        internal void ShowApiShop(bool inSettings)
         {
-            var vm = new ApiShopViewModel(new ApiShop(), settings);
+            var vm = new ApiShopViewModel(new ApiShop(), settingsVm.Settings, inSettings);
             var window = PlayniteApi.Dialogs.CreateWindow(new WindowCreationOptions { ShowMinimizeButton = false });
             window.Title = "Browse APIs";
             window.Width = 680;
@@ -93,6 +111,7 @@ namespace JDProgress
             window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             var ignored = vm.LoadAsync();
             window.ShowDialog();
+            if (!inSettings) { SavePluginSettings(settingsVm.Settings); }
         }
 
         public override void OnApplicationStarted(OnApplicationStartedEventArgs args)

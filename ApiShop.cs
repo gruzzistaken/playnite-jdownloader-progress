@@ -97,9 +97,9 @@ namespace JDProgress
                 settings.JsonApis = string.Join(Environment.NewLine, lines);
                 OnPropertyChanged(nameof(IsAdded));
                 OnPropertyChanged(nameof(ButtonText));
-                owner.Notice = !added ? "Removed " + Name + ". Save the settings to keep the change."
-                    : string.IsNullOrWhiteSpace(listing.key) ? "Added " + Name + ". Save the settings to keep it."
-                    : "Added " + Name + ". Replace " + ApiShop.KeyPlaceholder + " in the settings with your own key. " + listing.key;
+                owner.Notice = !added ? "Removed " + Name + "." + owner.SaveHint
+                    : string.IsNullOrWhiteSpace(listing.key) ? "Added " + Name + "." + owner.SaveHint
+                    : "Added " + Name + ". Replace " + ApiShop.KeyPlaceholder + " in the extension's settings with your own key. " + listing.key;
             });
         }
 
@@ -122,19 +122,22 @@ namespace JDProgress
         }
     }
 
-    /// <summary>The window for picking ready-made APIs. It edits the settings that are open behind it.</summary>
+    /// <summary>The window for picking ready-made APIs.</summary>
     public class ApiShopViewModel : ObservableObject
     {
         private readonly ApiShop shop;
         private readonly JDSettings settings;
+        private readonly bool inSettings;
         private string notice = "";
 
         public ObservableCollection<ApiListingVM> Listings { get; private set; }
         public string Notice { get { return notice; } set { SetValue(ref notice, value); } }
         public RelayCommand SuggestCommand { get; private set; }
 
-        public ApiShopViewModel(ApiShop shop, JDSettings settings)
+        /// <param name="inSettings">True if the settings page is open, where changes only stay if the user saves it.</param>
+        public ApiShopViewModel(ApiShop shop, JDSettings settings, bool inSettings)
         {
+            this.inSettings = inSettings;
             this.shop = shop;
             this.settings = settings;
             Listings = new ObservableCollection<ApiListingVM>();
@@ -154,6 +157,9 @@ namespace JDProgress
                 Notice = "Couldn't get the list from GitHub: " + (ex is TaskCanceledException ? "timed out" : ex.Message);
             }
         }
+
+        /// <summary>What to do for a change to last.</summary>
+        internal string SaveHint { get { return inSettings ? " Save the settings to keep the change." : ""; } }
 
         internal void OpenInBrowser(string url)
         {

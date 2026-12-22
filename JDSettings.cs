@@ -44,7 +44,7 @@ namespace JDProgress
         {
             this.plugin = plugin;
             Settings = plugin.LoadPluginSettings<JDSettings>() ?? new JDSettings();
-            BrowseApisCommand = new RelayCommand(() => plugin.ShowApiShop(Settings));
+            BrowseApisCommand = new RelayCommand(() => plugin.ShowApiShop(true));
         }
 
         public void BeginEdit()

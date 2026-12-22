@@ -18,11 +18,28 @@ namespace JDProgress
     public class JsonApi
     {
         public string Address { get; private set; }
+        /// <summary>Lists games without a search, or null if the API can't.</summary>
+        public string BrowseAddress { get; private set; }
+        public string ImagePath { get; private set; }
+        /// <summary>Replaced by the page number, counting from 1.</summary>
+        public const string PagePlaceholder = "{page}";
+
         /// <summary>Where the list of results is, or null to look for it.</summary>
         public string ListPath { get; private set; }
         public string[] TitlePaths { get; private set; }
         public string[] LinkPaths { get; private set; }
         public List<KeyValuePair<string, string>> Headers { get; private set; }
+
+        /// <summary>Whether there may be another page after this one.</summary>
+        public bool HasPages(bool searching)
+        {
+            return ((searching ? Address : BrowseAddress) ?? "").Contains(PagePlaceholder);
+        }
+
+        private static bool IsAddress(string address)
+        {
+            return FeedSearch.IsWebAddress(address.Replace(FeedSearch.QueryPlaceholder, "x").Replace(PagePlaceholder, "1"));
+        }
 
         public static JsonApi Parse(string line)
         {
@@ -36,7 +53,7 @@ namespace JDProgress
                 Headers = new List<KeyValuePair<string, string>>()
             };
             // Messages leave the rest of the line out, since it may hold a key.
-            if (!FeedSearch.IsWebAddress(api.Address.Replace(FeedSearch.QueryPlaceholder, "x")))
+            if (!IsAddress(api.Address))
             {
                 throw new FormatException("An API line must start with a web address.");
             }
@@ -50,6 +67,8 @@ namespace JDProgress
                 if (name == "list" && value.Length > 0) { api.ListPath = value; }
                 else if (name == "title" && value.Length > 0) { api.TitlePaths = new[] { value }; }
                 else if (name == "link" && value.Length > 0) { api.LinkPaths = new[] { value }; }
+                else if (name == "image" && value.Length > 0) { api.ImagePath = value; }
+                else if (name == "browse" && IsAddress(value)) { api.BrowseAddress = value; }
                 else if (name == "header" && colon > 0)
                 {
                     api.Headers.Add(new KeyValuePair<string, string>(
@@ -58,9 +77,11 @@ namespace JDProgress
                 else
                 {
                     throw new FormatException("The API " + new Uri(api.Address).Host + " has a part that isn't " +
-                                              "title=..., link=..., list=... or header=Name: value.");
+                                              "title=..., link=..., list=..., image=..., browse=a web address or header=Name: value.");
                 }
             }
+            // An address that doesn't ask for a name lists everything anyway.
+            if (api.BrowseAddress == null && !api.Address.Contains(FeedSearch.QueryPlaceholder)) { api.BrowseAddress = api.Address; }
             return api;
         }
     }
@@ -84,9 +105,23 @@ namespace JDProgress
             http.MaxResponseContentBufferSize = MaxBytes;
         }
 
-        public async Task<List<FeedItem>> SearchAsync(JsonApi api, string query)
+        public async Task<List<FeedItem>> SearchAsync(JsonApi api, string query, int page = 1)
         {
-            var url = new Uri(api.Address.Replace(FeedSearch.QueryPlaceholder, Uri.EscapeDataString(query)));
+            var found = await GetAsync(api, api.Address.Replace(FeedSearch.QueryPlaceholder, Uri.EscapeDataString(query)), page)
+                .ConfigureAwait(false);
+            return found.Where(i => FeedSearch.Matches(i.Title, query)).ToList();
+        }
+
+        /// <summary>Everything the API lists without a search, or null if it can't do that.</summary>
+        public async Task<List<FeedItem>> BrowseAsync(JsonApi api, int page = 1)
+        {
+            return api.BrowseAddress == null ? null
+                : await GetAsync(api, api.BrowseAddress.Replace(FeedSearch.QueryPlaceholder, ""), page).ConfigureAwait(false);
+        }
+
+        private async Task<List<FeedItem>> GetAsync(JsonApi api, string address, int page)
+        {
+            var url = new Uri(address.Replace(JsonApi.PagePlaceholder, page.ToString(CultureInfo.InvariantCulture)));
             using (var request = new HttpRequestMessage(HttpMethod.Get, url))
             {
                 request.Headers.TryAddWithoutValidation("User-Agent", "JDProgress-Playnite");
@@ -113,8 +148,7 @@ namespace JDProgress
                     }
                     response.EnsureSuccessStatusCode();
                     var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-                    return Parse(Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF'), api, url)
-                        .Where(i => FeedSearch.Matches(i.Title, query)).ToList();
+                    return Parse(Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF'), api, url);
                 }
             }
         }
@@ -182,7 +216,9 @@ namespace JDProgress
                     Link = links[0],
                     Kind = links.Count == 1 ? "Link" : links.Count + " links",
                     FindFiles = links.Count == 1 ? (Func<Task<List<string>>>)null : () => Task.FromResult(links),
-                    Source = url.Host
+                    Source = url.Host,
+                    Image = api.ImagePath == null ? null
+                        : FeedSearch.Absolute(TextsOrFill(entry, api.ImagePath).FirstOrDefault(), url)
                 });
             }
             return items;
@@ -190,8 +226,13 @@ namespace JDProgress
 
         private static List<string> Links(object entry, JsonApi api)
         {
-            // Only a link the user set can be a pattern; the default field names have no braces.
-            return api.LinkPaths[0].Contains("{") ? Fill(entry, api.LinkPaths[0]) : Texts(entry, api.LinkPaths);
+            // Only a link that was set can be a pattern; the default field names have no braces.
+            return api.LinkPaths.Length == 1 ? TextsOrFill(entry, api.LinkPaths[0]) : Texts(entry, api.LinkPaths);
+        }
+
+        private static List<string> TextsOrFill(object entry, string path)
+        {
+            return path.Contains("{") ? Fill(entry, path) : Texts(entry, new[] { path });
         }
 
         /// <summary>

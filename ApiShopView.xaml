@@ -13,7 +13,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,14"
-                   Text="Pick APIs for 'Find download' to search. When you search, the game's name is sent to each API you added." />
+                   Text="Pick where the game shop and 'Find download' get their games. When you search, the name you typed is sent to each API you added." />
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding Listings}">
