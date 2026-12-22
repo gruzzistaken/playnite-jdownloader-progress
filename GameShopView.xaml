@@ -56,8 +56,9 @@
                            TextTrimming="CharacterEllipsis" />
                 <Button DockPanel.Dock="Bottom" Content="{Binding SelectedGame.ButtonText}" Padding="10,6" Margin="0,12,0,0"
                         Command="{Binding SelectedGame.DownloadCommand}" />
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <TextBlock Text="{Binding SelectedGame.Description}" TextWrapping="Wrap" />
+                <ScrollViewer x:Name="DetailsScroll" VerticalScrollBarVisibility="Auto">
+                    <TextBlock Text="{Binding SelectedGame.Description, NotifyOnTargetUpdated=True}" TextWrapping="Wrap"
+                               Margin="0,0,8,0" TargetUpdated="DescriptionChanged" />
                 </ScrollViewer>
             </DockPanel>
         </Border>
