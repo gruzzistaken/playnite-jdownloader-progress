@@ -36,10 +36,6 @@
             </ItemsControl>
         </ScrollViewer>
 
-        <DockPanel Grid.Row="2" Margin="0,12,0,0">
-            <Button DockPanel.Dock="Right" Content="Suggest an API" Command="{Binding SuggestCommand}" Padding="14,5"
-                    VerticalAlignment="Top" Margin="12,0,0,0" ToolTip="Opens a form on GitHub" />
-            <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" MinHeight="34" />
-        </DockPanel>
+        <TextBlock Grid.Row="2" Margin="0,12,0,0" Text="{Binding Notice}" TextWrapping="Wrap" MinHeight="34" />
     </Grid>
 </UserControl>

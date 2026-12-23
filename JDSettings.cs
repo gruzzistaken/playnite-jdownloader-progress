@@ -30,6 +30,9 @@ namespace JDProgress
         /// <summary>Ask which files to download when there are several. Set on the pages that send links, not in the settings.</summary>
         public bool ChooseFiles { get { return chooseFiles; } set { SetValue(ref chooseFiles, value); } }
 
+        /// <summary>True once the notice that the extension is no longer maintained has been shown.</summary>
+        public bool EndNoticeShown { get; set; }
+
         [DontSerialize]
         public string BaseUrl { get { return "http://" + Host + ":" + Port; } }
     }

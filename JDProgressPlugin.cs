@@ -139,7 +139,21 @@ namespace JDProgress
 
         public override void OnApplicationStarted(OnApplicationStartedEventArgs args)
         {
+            ShowEndNotice();
             if (settingsVm.Settings.CheckForUpdates) { var ignored = CheckForUpdatesAsync(); }
+        }
+
+        /// <summary>Says once that this is the last version.</summary>
+        private void ShowEndNotice()
+        {
+            if (settingsVm.Settings.EndNoticeShown) { return; }
+            PlayniteApi.Notifications.Add(new NotificationMessage(
+                "JDProgress-end",
+                "JDownloader Progress is no longer maintained. This is the last version. It keeps working, but a future " +
+                "Playnite or JDownloader update may break it.",
+                NotificationType.Info));
+            settingsVm.Settings.EndNoticeShown = true;
+            SavePluginSettings(settingsVm.Settings);
         }
 
         private async Task CheckForUpdatesAsync()
