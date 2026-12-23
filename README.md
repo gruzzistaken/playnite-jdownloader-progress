@@ -1,13 +1,17 @@
 # JDownloader Progress for Playnite
 
+> [!IMPORTANT]
+> **This extension is no longer maintained.** There won't be new features, fixes or support. The version you have keeps
+> working, and the last release stays available to download, but a future Playnite or JDownloader update may break it.
+> The code is MIT licensed, so you're welcome to fork it. To remove it, open Add-ons in Playnite and uninstall
+> JDownloader Progress. Your games and downloads aren't affected.
+
 Check your JDownloader 2 downloads without leaving Playnite. This extension adds a **JDownloader**
 button to Playnite's sidebar that opens a tab showing every package with a progress bar, speed, ETA
 and file count, plus Start / Pause / Stop buttons and a "Hide finished" toggle. It checks this GitHub page for new
 versions when Playnite starts and offers to install them.
 
 It talks to JDownloader's local API, so there's no my.jdownloader.org account or login involved.
-
-> Status: untested against a live Playnite/JDownloader setup. Issues and PRs welcome.
 
 Website: https://gruzzistaken.github.io/playnite-jdownloader-progress/
 
@@ -90,19 +94,9 @@ If the API gives its results in pages, put `{page}` in the address where the pag
 - Only GET requests work. Redirects aren't followed, so that a key is never passed on to another site.
 - Keys are saved as plain text in the extension's settings on your PC.
 
-### Sharing an API
-**Browse APIs** shows the entries in [apis.json](apis.json), read from this page each time you open it. To suggest one,
-[fill in this form](../../issues/new?template=api.yml) or open a pull request that adds it to the file:
-
-| Field | Meaning |
-|---|---|
-| `name`, `description` | What people see in the list |
-| `website` | The site's address |
-| `api` | The line for the settings, as above. Write `YOUR_KEY` where a key goes |
-| `key` | Only if it needs a key: how to get one |
-
-Everything an entry links to must be free or shared with the owner's permission. Entries for pirated games, cracks or
-repacks aren't accepted.
+### The ready-made list
+**Browse APIs** shows the entries in [apis.json](apis.json), read from this page each time you open it. The list is no
+longer updated and new suggestions aren't taken, but you can still add any API yourself in the settings.
 
 ## Notes
 - Targets .NET Framework 4.6.2 and the Playnite SDK 6.x (Playnite 10). Newer Playnite versions may
