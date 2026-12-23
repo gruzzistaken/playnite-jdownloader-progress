@@ -82,6 +82,10 @@ h1{font-size:clamp(2.3rem,4.4vw,3.4rem);line-height:1.04;letter-spacing:-.03em;f
 .pk{background:linear-gradient(90deg,#23366F,transparent);padding:10px 12px;margin-top:14px}
 figcaption{font-size:.92rem;color:var(--soft);margin-top:12px}
 
+.ended{background:#FFD98A;color:#2A1D00;padding:14px 0}
+.ended p{margin:0}
+.ended a{color:inherit}
+
 /* the rest */
 section{padding:60px 0;border-top:1px solid var(--line)}
 section:first-of-type{border:0}
@@ -108,6 +112,7 @@ footer a{color:#fff}
 </style>
 </head>
 <body>
+<div class="ended" role="note"><div class="wrap"><p><b>This extension is no longer maintained.</b> You can still download the last version, but there won't be fixes or support, and a future Playnite or JDownloader update may break it. The <a href="https://github.com/gruzzistaken/playnite-jdownloader-progress">code</a> is free to fork.</p></div></div>
 <div class="top" id="top"><div class="wrap">
   <header class="bar">
     <a class="brand" href="#top">JDownloader Progress</a>
@@ -126,7 +131,7 @@ footer a{color:#fff}
         <a class="btn main" id="get" href="https://github.com/gruzzistaken/playnite-jdownloader-progress/releases/download/v0.6.6/JDProgress-v0.6.6.pext">Download v0.6.6</a>
         <a class="btn" href="https://github.com/gruzzistaken/playnite-jdownloader-progress/releases">All releases</a>
       </div>
-      <p class="fine">Free and open source. An early version for Playnite 10 and JDownloader 2 on Windows.</p>
+      <p class="fine">Free and open source. The last version, for Playnite 10 and JDownloader 2 on Windows.</p>
     </div>
     <figure class="demo">
       <div class="app">
@@ -161,8 +166,6 @@ footer a{color:#fff}
       <dd>A page in the sidebar shows the games your JSON APIs list, with covers when they have them. Browse or search, then press Download. It starts empty, and you choose the APIs.</dd>
       <dt>Searches the Internet Archive</dt>
       <dd>Finds demos, shareware and freeware, mostly for older games. The rest of the Archive is left out, because it also has uploads of full commercial games.</dd>
-      <dt>Offers updates</dt>
-      <dd>It checks GitHub for a newer version each time Playnite starts. You get a notification, and nothing is installed unless you agree. You can turn this off.</dd>
     </dl>
   </div></section>
 
@@ -182,7 +185,7 @@ footer a{color:#fff}
       <dt>JDownloader</dt>
       <dd>Directly, over its local API. You don't need a My.JDownloader account.</dd>
       <dt>GitHub</dt>
-      <dd>To check for a new version when Playnite starts, and to download it if you agree.</dd>
+      <dd>To check for a new version when Playnite starts, and to get the list of ready-made APIs. No more versions are planned, so you can turn the check off in the settings.</dd>
       <dt>Your feeds and APIs</dt>
       <dd>When you open Find download or press Search feeds. Search feeds and APIs are sent the game's name, and an API gets the key you entered for it.</dd>
       <dt>Internet Archive and Google</dt>
