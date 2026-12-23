@@ -25,7 +25,6 @@ namespace JDProgress
     public class ApiShop
     {
         public const string ListUrl = "https://raw.githubusercontent.com/gruzzistaken/playnite-jdownloader-progress/main/apis.json";
-        public const string SuggestUrl = "https://github.com/gruzzistaken/playnite-jdownloader-progress/issues/new?template=api.yml";
         public const string KeyPlaceholder = "YOUR_KEY";
 
         private readonly HttpClient http = new HttpClient
@@ -132,7 +131,6 @@ namespace JDProgress
 
         public ObservableCollection<ApiListingVM> Listings { get; private set; }
         public string Notice { get { return notice; } set { SetValue(ref notice, value); } }
-        public RelayCommand SuggestCommand { get; private set; }
 
         /// <param name="inSettings">True if the settings page is open, where changes only stay if the user saves it.</param>
         public ApiShopViewModel(ApiShop shop, JDSettings settings, bool inSettings)
@@ -141,7 +139,6 @@ namespace JDProgress
             this.shop = shop;
             this.settings = settings;
             Listings = new ObservableCollection<ApiListingVM>();
-            SuggestCommand = new RelayCommand(() => OpenInBrowser(ApiShop.SuggestUrl));
         }
 
         public async Task LoadAsync(string url = ApiShop.ListUrl)
